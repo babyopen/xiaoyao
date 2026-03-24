@@ -1,0 +1,2714 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="applicable-device" content="mobile">
+<title>小摇筛选 v1.0.8</title>
+<style>
+  *{box-sizing:border-box;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'PingFang SC', sans-serif;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  :root{
+    --bg:#F2F2F7;--card:rgba(255,255,255,0.85);--card-solid:#FFFFFF;--text:#000000;--sub:#8E8E93;
+    --pri:#007AFF;--red:#FF3B30;--blue:#007AFF;--green:#34C759;--border:#E5E5EA;
+    --shadow:0 4px 20px rgba(0,0,0,0.08);--radius:14px;--trans:all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+    --safe-bottom:max(20px, env(safe-area-inset-bottom), 0px);
+    --ball-size:32px;
+    --glass-bg:rgba(255,255,255,0.1);
+    --glass-border:rgba(255,255,255,0.2);
+    --glass-blur:10px;
+  }
+  html,body{width:100%;overflow-x:hidden;background:var(--bg);color:var(--text);transition:var(--trans);min-height:100vh}
+  body{padding-bottom:calc(80px + var(--safe-bottom));background-attachment:fixed}
+  .loading-wrap{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:10000;transition:opacity 0.3s ease}
+  .loading-wrap.hide{opacity:0;pointer-events:none}
+  .loading-dot{width:12px;height:12px;border-radius:50%;background:var(--pri);margin:0 4px;animation:loading 0.8s ease infinite alternate}
+  .loading-dot:nth-child(2){animation-delay:0.2s}
+  .loading-dot:nth-child(3){animation-delay:0.4s}
+  @keyframes loading{from{transform:scale(1)}to{transform:scale(1.5)}}
+  .btn{width:auto;min-width:120px;padding:12px 20px;border:none;border-radius:25px;background:var(--pri);color:#FFFFFF;font-size:17px;font-weight:500;cursor:pointer;transition:all 0.2s ease;will-change:transform,opacity;min-height:50px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,122,255,0.3);background-color:#0066cc}
+  .btn:active{transform:scale(0.97);opacity:0.85;box-shadow:0 2px 8px rgba(0,122,255,0.2)}
+  .btn:disabled{background:#E5E5EA;color:#999999;cursor:not-allowed;box-shadow:none}
+  .btn-gray{background:rgba(242,242,247,0.8);backdrop-filter:blur(8px);color:var(--text);box-shadow:0 4px 16px rgba(0,0,0,0.08)}
+  .btn-line{background:transparent;color:var(--pri);border:1px solid var(--pri);padding:12px 20px;border-radius:16px;font-size:17px;font-weight:400;cursor:pointer;transition:all 0.2s ease;min-height:48px;display:inline-flex;align-items:center;justify-content:center}
+  .btn-line:active{opacity:0.7;transform:scale(0.98)}
+  .btn-red{background:transparent;color:var(--red);box-shadow:none}
+  .btn-mini{padding:8px 16px;font-size:13px;border-radius:12px;border:none;background:transparent;color:var(--pri);cursor:pointer;white-space:nowrap;transition:all 0.2s ease;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  .btn-mini:active{opacity:0.7;transform:scale(0.98)}
+  .btn-mini:disabled{opacity:0.5;cursor:not-allowed}
+  .btn-mini.btn-red{color:var(--red)}
+  .btn-group{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .btn-reset{margin-left:auto;padding:8px 8px;font-size:12px}
+  .toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.75);backdrop-filter:blur(16px);color:#fff;padding:12px 20px;border-radius:24px;font-size:14px;z-index:9999;opacity:0;pointer-events:none;transition:opacity 0.2s}
+  .toast.show{opacity:1}
+  .toast.loading{padding:16px 24px;display:flex;align-items:center;gap:8px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,0.2);backdrop-filter:blur(8px);z-index:9998;display:none;align-items:center;justify-content:center;padding:20px}
+  .modal.active{display:flex}
+  .modal-content{background:var(--card-solid);border-radius:24px;padding:24px;max-width:380px;width:90%;box-shadow:var(--shadow);animation:modalIn 0.3s cubic-bezier(0.25, 1, 0.5, 1)}
+  @keyframes modalIn{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}
+  .modal-title{font-size:18px;font-weight:600;margin-bottom:8px}
+  .modal-desc{font-size:14px;color:var(--sub);margin-bottom:20px;line-height:1.5}
+  .modal-btns{display:flex;gap:10px}
+  .modal-btns .btn{flex:1}
+  .modal-btns .btn-gray{flex:1;padding:14px;border-radius:var(--radius);font-size:16px;font-weight:500;background:rgba(142,142,147,0.15);color:var(--text)}
+  /* 顶部标题样式 */
+  .top-header{
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 0 8px;
+    flex-shrink: 0;
+  }
+  .top-main-title{
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0;
+  }
+  .top-version{
+    font-size: 12px;
+    color: var(--sub);
+    font-weight: 500;
+  }
+  /* 顶部展示区 卡片式布局 */
+  .top-box{position:fixed;top:0;left:0;right:0;z-index:99;background:var(--bg);padding:calc(env(safe-area-inset-top, 20px) + 10px) 16px 0;}
+  .top-card{
+    width:100%;
+    background:#FFFFFF;
+    backdrop-filter:blur(20px);
+    border-radius:20px;
+    box-shadow:var(--shadow);
+    border:1px solid #FFFFFF;
+    padding:16px 16px 16px;
+    display:flex;
+    flex-direction:column;
+    height:29vh;
+    min-height:180px;
+    overflow:hidden;
+  }
+  .top-title{font-size:13px;color:var(--sub);text-align:center;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;padding:0 4px}
+  .top-nums{flex:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;overflow:auto;padding-bottom:8px;border-radius:var(--radius)}
+  .body-box{margin-top:calc(29vh + 22px);padding:0 16px 20px;background:var(--bg)}
+  .menu{
+    position:fixed;bottom:var(--safe-bottom);left:8px;right:8px;
+    display:flex;align-items:center;gap:8px;justify-content:center;
+    padding:12px 16px;
+    margin-bottom:0;
+    background:#FFFFFF;backdrop-filter:blur(20px);
+    border-radius:28px;
+    z-index:99;box-shadow:0 8px 32px rgba(0,0,0,0.1);border:1px solid #FFFFFF;
+    flex-wrap:wrap;
+    max-width:100%;
+  }
+  .menu button{padding:10px 14px;border:none;border-radius:20px;background:transparent;color:var(--text);font-size:13px;font-weight:500;transition:all 0.3s cubic-bezier(0.25, 1, 0.5, 1);text-align:center;white-space:nowrap;will-change:transform,opacity,background-color;min-height:40px;flex:1;max-width:80px;text-align:center}
+  .menu button:active{transform:scale(0.97);opacity:0.85}
+  .menu button.active{background:#F2F2F7;backdrop-filter:blur(20px);border:1px solid #FFFFFF;color:var(--pri);box-shadow:0 4px 16px rgba(0,122,255,0.15)}
+  .menu button:not(.active){background:#F2F2F7;backdrop-filter:blur(16px);border:1px solid #FFFFFF}
+  .menu button:not(.active):hover{background:#E5E5EA;backdrop-filter:blur(20px);transform:scale(1.02);box-shadow:0 4px 16px rgba(0,0,0,0.08)}
+  .menu button:not(.active):hover:active{transform:scale(0.97)}
+  .page{display:none}
+  .page.active{display:block}
+  .card{background:#FFFFFF;backdrop-filter:blur(20px);border-radius:16px;margin-bottom:12px;overflow:hidden;box-shadow:var(--shadow);border:1px solid #FFFFFF}
+  .card-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px}
+  .card-header h2{font-size:16px;font-weight:600}
+  .card-toggle{background:none;border:none;width:28px;height:28px;display:grid;place-items:center;color:var(--sub);transition:var(--trans)}
+  .card-toggle.rot{transform:rotate(180deg)}
+  .card-body{padding:12px 20px 20px;max-height:10000px;overflow:hidden;transition:max-height 0.3s ease}
+  .card.fold .card-body{max-height:0;padding:0 20px}
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .tag{padding:10px 16px;border-radius:20px;font-size:14px;background:#FFFFFF;backdrop-filter:blur(16px);color:var(--text);transition:var(--trans);cursor:pointer;user-select:none;min-width:48px;text-align:center;border:1px solid #FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,0.05)}
+  .tag.active{background:#FFFFFF;backdrop-filter:blur(20px);border:1px solid var(--pri);color:var(--pri);box-shadow:0 2px 8px rgba(0,122,255,0.1);outline:none}
+  .tag:active{transform:scale(0.97);opacity:0.85;box-shadow:0 1px 4px rgba(0,122,255,0.1);outline:none}
+  .num-item{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .num-ball,.draw-ball{width:var(--ball-size);height:var(--ball-size);border-radius:50%;display:grid;place-items:center;font-weight:600;color:#fff;cursor:pointer;transition:var(--trans);will-change:transform;font-size:14px}
+  .num-ball:hover,.num-ball:active{transform:scale(1.05)}
+  .num-ball.long-press{animation:press 0.3s ease}
+  @keyframes press{0%{transform:scale(1)}50%{transform:scale(1.2)}100%{transform:scale(1)}}
+  .红色{background:#FF3B30 !important;}
+  .蓝色{background:#007AFF !important;}
+  .绿色{background:#34C759 !important;}
+  .tag-zodiac{font-size:10px;color:var(--sub);text-align:center;width:100%;line-height:1.2}
+  .draw-history-item{display:flex;flex-direction:column;align-items:flex-start;padding:16px;border-bottom:1px solid var(--border)}
+  .draw-history-item:last-child{border-bottom:none}
+  .draw-issue-row{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .draw-issue{font-weight:600;font-size:15px}
+  .draw-nums-row{width:100%;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px}
+  .plus-sep{font-weight:600;font-size:16px;margin:0 8px;align-self:center;color:var(--text)}
+  .draw-ball{width:30px;height:30px;border-radius:15px;cursor:default;font-size:12px}
+  .draw-zodiac{font-size:15px;color:var(--sub);margin-left:6px;align-self:center}
+  .draw-actions{display:flex;gap:4px;margin-top:12px;width:100%;justify-content:flex-end}
+  .input-box{margin-top:10px}
+  .input-box label{font-size:14px;color:var(--text);display:block;margin-bottom:6px}
+  .input-box input, .batch-textarea{width:100%;padding:14px 16px;border-radius:16px;border:none;background:rgba(142,142,147,0.1);color:var(--text);font-size:15px;outline:none;transition:box-shadow 0.2s ease}
+  .input-box input:focus,.batch-textarea:focus{box-shadow:0 0 0 2px var(--pri)}
+  .batch-textarea{height:160px;resize:none;margin-bottom:16px;line-height:1.5}
+  .num-input-group{display:flex;gap:10px;margin:10px 0;align-items:center}
+  .num-input-group input{flex:1;padding:12px 16px;border-radius:16px;border:none;background:rgba(142,142,147,0.1);width:60px;outline:none}
+  .history-item{padding:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+  .history-item:last-child{border-bottom:none}
+  .history-nums{font-weight:600}
+  .history-time{font-size:12px;color:var(--sub)}
+  .history-btns{display:flex;gap:6px}
+  .actions{margin-top:16px}
+  .disclaimer{font-size:12px;color:var(--sub);text-align:center;margin:16px 0;line-height:1.4}
+  .lottery-nums{display:flex;gap:10px;flex-wrap:wrap;padding:12px 0;justify-content:center}
+  .lottery-zodiac{font-size:12px;color:var(--sub);margin-top:8px}
+  .quick-btns{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+  .quick-btn{flex:1;padding:10px;border-radius:16px;border:none;background:rgba(142,142,147,0.1);cursor:pointer;transition:var(--trans)}
+  .quick-btn:active{background:var(--pri);color:#fff}
+  .share-btn-group{display:flex;gap:8px;margin-top:8px}
+  .share-btn-group .btn-line{flex:1}
+  .exclude-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:12px 0}
+  .exclude-tag{width:100%;aspect-ratio:1/1;display:grid;place-items:center;border-radius:12px;background:rgba(142,142,147,0.1);font-size:14px;font-weight:500;cursor:pointer;transition:var(--trans);user-select:none}
+  .exclude-tag.excluded{background:var(--red);color:#fff}
+  .exclude-tag:active{transform:scale(0.95)}
+  .exclude-header{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:14px}
+  .exclude-quick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+  .exclude-batch{display:flex;gap:8px;margin-top:10px}
+  .exclude-batch input{flex:1}
+  .zodiac-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+  .tail-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+  .miss-stats{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:12px 0}
+  .miss-item{display:flex;flex-direction:column;align-items:center;padding:8px;border-radius:12px;background:rgba(142,142,147,0.1);cursor:pointer;transition:var(--trans)}
+  .miss-item:active{transform:scale(0.95)}
+  .miss-num{font-weight:600;font-size:14px}
+  .miss-count{font-size:11px;color:var(--red);margin-top:4px}
+  .zodiac-item{padding:16px;border-radius:16px;background:rgba(142,142,147,0.1);text-align:center;position:relative;transition:var(--trans);cursor:pointer}
+  .zodiac-item:active{transform:scale(0.95)}
+  .zodiac-item.current{background:rgba(0,122,250,0.1);border:1px solid var(--pri)}
+  .zodiac-name{font-size:15px;font-weight:600;margin-bottom:6px}
+  .zodiac-count{font-size:12px;color:var(--sub);margin-bottom:8px}
+  .zodiac-num-count{font-size:11px;color:var(--pri);margin-top:6px}
+  .zodiac-progress{height:4px;border-radius:2px;background:rgba(142,142,147,0.2);overflow:hidden;margin-top:4px}
+  .zodiac-progress-bar{height:100%;border-radius:2px}
+  .zodiac-rank-group{margin:16px 0}
+  .zodiac-rank-title{font-size:15px;font-weight:600;padding:8px 0;margin-bottom:10px}
+  .zodiac-rank-item{display:flex;justify-content:space-between;padding:8px 0;font-size:14px;cursor:pointer;border-radius:8px;padding:8px 12px;transition:var(--trans)}
+  .zodiac-rank-item:active{background:rgba(142,142,147,0.1)}
+  .zodiac-hot{color:var(--red)!important}
+  .zodiac-cold{color:var(--blue)!important}
+  .empty-tip{text-align:center;padding:30px 10px;color:var(--sub);font-size:14px}
+  .load-more{text-align:center;padding:14px;color:var(--pri);cursor:pointer;font-size:15px;background:rgba(0,122,255,0.1);border-radius:16px;margin-top:8px;transition:var(--trans)}
+  .load-more:active{opacity:0.8}
+  .filter-preview-nums{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+  .filter-preview-ball{width:24px;height:24px;border-radius:12px;display:grid;place-items:center;font-size:11px;color:#fff}
+  .filter-fold{text-align:center;padding:8px;color:var(--pri);cursor:pointer;font-size:14px}
+  .filter-name-input{width:100%;padding:10px 14px;border-radius:12px;border:none;background:rgba(142,142,147,0.1);color:var(--text);font-size:14px;margin-bottom:10px;outline:none}
+  .back-top{position:fixed;right:16px;bottom:calc(80px + var(--safe-bottom));width:44px;height:44px;border-radius:22px;background:var(--pri);color:#fff;display:grid;place-items:center;box-shadow:var(--shadow);z-index:98;opacity:0;pointer-events:none;transition:var(--trans)}
+  .back-top.show{opacity:1;pointer-events:all}
+  .back-top:active{transform:scale(0.9)}
+  #lotteryResultCard{position:absolute;left:-9999px;top:0;width:375px;padding:20px;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;}
+  .lottery-card-light{background:#f2f2f7;}
+  .lottery-card-content{border-radius:18px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,0.06);background:#fff;}
+  .lottery-card-title{text-align:center;margin-bottom:20px;}
+  .lottery-card-title h2{font-size:20px;font-weight:700;margin-bottom:4px;color:#1d1d1f;}
+  .lottery-card-title p{font-size:12px;color:#8e8e93;}
+  .lottery-card-time{font-size:12px;color:#8e8e93;text-align:center;margin-top:10px;}
+  .lottery-card-disclaimer{font-size:10px;color:#8e8e93;text-align:center;margin-top:20px;line-height:1.4}
+  /* 我的筛选方案 横向滚动布局 */
+  .save-filter-scroll{
+    width:100%;
+    overflow-x:auto;
+    overflow-y:hidden;
+    white-space:nowrap;
+    -webkit-overflow-scrolling:touch;
+    padding:4px 0;
+  }
+  .save-filter-scroll::-webkit-scrollbar{display:none}
+  .save-filter-item{
+    display:inline-block;
+    min-width:280px;
+    margin-right:12px;
+    padding:12px;
+    background:rgba(142,142,147,0.05);
+    border-radius:14px;
+    white-space:normal;
+    vertical-align:top;
+  }
+  .save-filter-item:last-child{margin-right:0}
+  .save-filter-item-header{
+    display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;
+  }
+  .save-filter-name{
+    font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px;
+  }
+  .save-filter-top-tag{
+    padding:2px 6px;background:var(--pri);color:#fff;font-size:10px;border-radius:6px;
+  }
+  .save-filter-nums{
+    display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;padding:4px 0;margin-bottom:8px;
+  }
+  .save-filter-nums::-webkit-scrollbar{display:none}
+  .save-filter-nums .num-item{flex-shrink:0}
+  .save-filter-btns{
+    display:flex;gap:4px;flex-wrap:nowrap;
+  }
+  .save-filter-btns .btn-mini{flex-shrink:0;font-size:11px;padding:4px 8px}
+  @media (max-width:375px){
+    :root{--ball-size:30px}
+    .tag{padding:6px 10px;font-size:12px}
+    .card-header{padding:14px 16px}
+    .card-body{padding:10px 16px 16px}
+    .draw-ball{width:28px;height:28px;font-size:11px}
+    .miss-stats{grid-template-columns:repeat(5,1fr)}
+    .tag-zodiac{font-size:9px}
+    .top-main-title{font-size:18px;}
+    .save-filter-item{min-width:260px}
+    .menu{padding:10px 14px;margin-bottom:calc(12px + var(--safe-bottom));gap:6px}
+    .menu button{padding:8px 12px;font-size:12px;max-width:70px}
+    .body-box{margin-top:calc(27vh + 12px)}
+  }
+  @media (max-width:320px){
+    :root{--ball-size:28px}
+    .menu{padding:8px 12px;margin-bottom:calc(10px + var(--safe-bottom));gap:4px}
+    .menu button{font-size:11px;padding:6px 10px;max-width:60px;min-height:36px}
+    .zodiac-stats{grid-template-columns:repeat(2,1fr)}
+    .tail-stats{grid-template-columns:repeat(2,1fr)}
+    .draw-ball{width:26px;height:26px;font-size:10px}
+    .plus-sep{margin:0 4px;font-size:14px}
+    .miss-stats{grid-template-columns:repeat(4,1fr)}
+    .tag-zodiac{font-size:8px}
+    .top-main-title{font-size:17px;}
+    .save-filter-item{min-width:240px}
+    .body-box{margin-top:calc(25vh + 12px)}
+  }
+  @media (max-width:280px){
+    :root{--ball-size:26px}
+    .menu{padding:6px 8px;margin-bottom:calc(8px + var(--safe-bottom));gap:4px}
+    .menu button{font-size:10px;padding:4px 8px;max-width:55px;min-height:32px}
+    .top-card{padding:0 12px 12px;height:25vh}
+    .card-header{padding:12px 14px}
+    .card-body{padding:8px 14px 14px}
+    .tag{padding:4px 8px;font-size:11px}
+    .save-filter-item{min-width:220px}
+    .top-main-title{font-size:16px}
+    .btn{padding:12px 20px;font-size:16px}
+    .btn-line{padding:10px 16px;font-size:16px}
+    .body-box{margin-top:calc(23vh + 12px)}
+  }
+
+</style>
+</head>
+<body>
+<div class="loading-wrap" id="loadingWrap">
+  <div class="loading-dot"></div>
+  <div class="loading-dot"></div>
+  <div class="loading-dot"></div>
+</div>
+<div id="toast" class="toast"></div>
+<div id="modal" class="modal">
+  <div class="modal-content">
+    <div class="modal-title">温馨提示</div>
+    <div class="modal-desc">
+      本工具仅用于娱乐随机选号，非投注建议，不提供任何号码预测、代购服务。<br><br>
+      所有数据仅存储在您的本地设备，不上传任何服务器。<br><br>
+      未成年人禁止使用。
+    </div>
+    <div class="modal-btns">
+      <button class="btn" data-action="confirmModal">我已知晓</button>
+    </div>
+  </div>
+</div>
+<div id="editDrawModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-title">修改开奖记录</div>
+    <input type="hidden" id="editDrawIndex">
+    <div class="input-box" style="margin-bottom:8px">
+      <label>期数</label>
+      <input type="text" id="editDrawIssue" placeholder="期数" inputmode="numeric">
+    </div>
+    <div class="input-box" style="margin-bottom:8px">
+      <label>常规号码（6个，空格分隔）</label>
+      <input type="text" id="editDrawNormalNums" placeholder="例：01 02 03 04 05 06" inputmode="numeric">
+    </div>
+    <div class="input-box">
+      <label>特别号码（1个）</label>
+      <input type="text" id="editDrawSpecialNum" placeholder="例：29" inputmode="numeric">
+    </div>
+    <div class="modal-btns" style="margin-top:20px">
+      <button class="btn-gray" data-action="closeEditDrawModal">取消</button>
+      <button class="btn-red" data-action="deleteDrawItem">删除</button>
+      <button class="btn" data-action="saveEditDraw">保存</button>
+    </div>
+  </div>
+</div>
+<div id="batchDrawModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-title">批量导入开奖记录</div>
+    <div class="modal-desc">支持格式：第 2026001期 01 02 03 04 05 06 29<br>前6个为常规号，最后1个为特号</div>
+    <textarea class="batch-textarea" id="batchDrawText" placeholder="请粘贴多行记录，每行一条：&#10;第 2026001期 01 02 03 04 05 06 29&#10;第 2026002期 07 08 09 10 11 12 22"></textarea>
+    <div class="modal-btns">
+      <button class="btn-gray" data-action="closeBatchDrawModal">取消</button>
+      <button class="btn" data-action="importBatchDraw">导入</button>
+    </div>
+  </div>
+</div>
+<div id="filterNameModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-title">保存筛选方案</div>
+    <input type="hidden" id="filterEditIndex" value="-1">
+    <div class="input-box">
+      <input type="text" id="filterNameInput" class="filter-name-input" placeholder="请输入方案名称（例：红单大双）" maxlength="12">
+    </div>
+    <div class="modal-btns" style="margin-top:20px">
+      <button class="btn-gray" data-action="closeFilterNameModal">取消</button>
+      <button class="btn" data-action="confirmSaveFilter">确认保存</button>
+    </div>
+  </div>
+</div>
+<div id="batchExcludeModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-title">批量排除号码</div>
+    <div class="modal-desc">请输入要排除的号码，用空格/逗号分隔</div>
+    <div class="input-box">
+      <input type="text" id="batchExcludeInput" placeholder="例：1 5 12 23 33" inputmode="numeric">
+    </div>
+    <div class="modal-btns" style="margin-top:20px">
+      <button class="btn-gray" data-action="closeBatchExcludeModal">取消</button>
+      <button class="btn" data-action="confirmBatchExclude">确认排除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 顶部展示区 -->
+<div class="top-box">
+  <div class="top-card">
+    
+    <div class="top-title">
+      <span>符合条件：<span id="count">0</span> 个</span>
+      <span>v1.0.8</span>
+      <span id="filterCountTip">已选0个条件</span>
+    </div>
+    <div id="topNums" class="top-nums"></div>
+  </div>
+</div>
+
+<div class="body-box">
+  <div class="page active" id="p0">
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="btn-line" style="flex:1" data-action="selectAllFilters">一键全选所有筛选</button>
+      <button class="btn-line" style="flex:1" data-action="clearAll">一键清除所有筛选</button>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h2>我的筛选方案</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-red" data-action="clearAllFilters">清空全部</button>
+          <button class="btn-mini" data-action="openSaveFilterModal">保存筛选</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div id="saveFilterList" class="save-filter-scroll"></div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-生肖">
+      <div class="card-header">
+        <h2>生肖</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="生肖" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="生肖" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="生肖" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="生肖" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="生肖" v="鼠">鼠</div><div class="tag" f="生肖" v="牛">牛</div><div class="tag" f="生肖" v="虎">虎</div>
+          <div class="tag" f="生肖" v="兔">兔</div><div class="tag" f="生肖" v="龙">龙</div><div class="tag" f="生肖" v="蛇">蛇</div>
+          <div class="tag" f="生肖" v="马">马</div><div class="tag" f="生肖" v="羊">羊</div><div class="tag" f="生肖" v="猴">猴</div>
+          <div class="tag" f="生肖" v="鸡">鸡</div><div class="tag" f="生肖" v="狗">狗</div><div class="tag" f="生肖" v="猪">猪</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-色">
+      <div class="card-header">
+        <h2>波色</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="色" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="色" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="色" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="色" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="色" v="红色">红</div>
+          <div class="tag" f="色" v="蓝色">蓝</div>
+          <div class="tag" f="色" v="绿色">绿</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-色单双">
+      <div class="card-header">
+        <h2>波色单双</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="色单双" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="色单双" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="色单双" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="色单双" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="色单双" v="红单">红单</div><div class="tag" f="色单双" v="红双">红双</div>
+          <div class="tag" f="色单双" v="蓝单">蓝单</div><div class="tag" f="色单双" v="蓝双">蓝双</div>
+          <div class="tag" f="色单双" v="绿单">绿单</div><div class="tag" f="色单双" v="绿双">绿双</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-类型">
+      <div class="card-header">
+        <h2>家禽野兽</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="类型" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="类型" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="类型" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="类型" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="类型" v="家禽">家禽</div><div class="tag" f="类型" v="野兽">野兽</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-五行">
+      <div class="card-header">
+        <h2>五行</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="五行" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="五行" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="五行" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="五行" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="五行" v="水">水</div><div class="tag" f="五行" v="金">金</div><div class="tag" f="五行" v="木">木</div>
+          <div class="tag" f="五行" v="火">火</div><div class="tag" f="五行" v="土">土</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-头">
+      <div class="card-header">
+        <h2>头数</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="头" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="头" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="头" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="头" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="头" v="0">0头</div><div class="tag" f="头" v="1">1头</div><div class="tag" f="头" v="2">2头</div>
+          <div class="tag" f="头" v="3">3头</div><div class="tag" f="头" v="4">4头</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-尾">
+      <div class="card-header">
+        <h2>尾数</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="尾" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="尾" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="尾" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="尾" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="尾" v="0">尾0</div><div class="tag" f="尾" v="1">尾1</div><div class="tag" f="尾" v="2">尾2</div>
+          <div class="tag" f="尾" v="3">尾3</div><div class="tag" f="尾" v="4">尾4</div><div class="tag" f="尾" v="5">尾5</div>
+          <div class="tag" f="尾" v="6">尾6</div><div class="tag" f="尾" v="7">尾7</div><div class="tag" f="尾" v="8">尾8</div>
+          <div class="tag" f="尾" v="9">尾9</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-尾合">
+      <div class="card-header">
+        <h2>尾合</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="尾合" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="尾合" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="尾合" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="尾合" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="尾合" v="0">合0</div><div class="tag" f="尾合" v="1">合1</div><div class="tag" f="尾合" v="2">合2</div>
+          <div class="tag" f="尾合" v="3">合3</div><div class="tag" f="尾合" v="4">合4</div><div class="tag" f="尾合" v="5">合5</div>
+          <div class="tag" f="尾合" v="6">合6</div><div class="tag" f="尾合" v="7">合7</div><div class="tag" f="尾合" v="8">合8</div>
+          <div class="tag" f="尾合" v="9">合9</div>
+        </div>
+        <p style="font-size:12px;color:var(--sub);margin-top:10px">尾合=号码十位+个位的和的尾数，例：29=2+9=11→尾合1</p>
+      </div>
+    </div>
+    <div class="card" id="filter-card-大小单双">
+      <div class="card-header">
+        <h2>大小单双</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="大小单双" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="大小单双" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="大小单双" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="大小单双" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="大小单双" v="大单">大单</div><div class="tag" f="大小单双" v="小单">小单</div>
+          <div class="tag" f="大小单双" v="大双">大双</div><div class="tag" f="大小单双" v="小双">小双</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h2>号码排除</h2>
+        <div class="btn-group">
+          <button class="btn-mini" id="undoBtn" data-action="undoExclude" disabled>撤销</button>
+          <button class="btn-mini" data-action="openBatchExcludeModal">批量排除</button>
+          <button class="btn-mini" data-action="batchLast">排除上期特号</button>
+          <button class="btn-mini btn-red" data-action="clearExcluded">清空</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="exclude-header">
+          <div class="exclude-count">已排除：<b id="excludeCount">0</b> 个 | 剩余：<b id="remainCount">49</b> 个</div>
+          <label>
+            <input type="checkbox" id="excludeLock"> 锁定排除
+          </label>
+        </div>
+        <div class="exclude-quick">
+          <button class="btn-mini" data-action="batchKeepOnly">只保留选中</button>
+          <button class="btn-mini" data-action="batchReverse">反选排除</button>
+        </div>
+        <div id="excludeGrid" class="exclude-grid"></div>
+      </div>
+    </div>
+    <div class="card" id="filter-card-冷热">
+      <div class="card-header">
+        <h2>冷热号</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-reset" data-f="冷热" data-action="resetFilter">重置</button>
+          <button class="btn-mini" data-f="冷热" data-action="selectAll">全选</button>
+          <button class="btn-mini" data-f="冷热" data-action="invertSelect">反选</button>
+          <button class="btn-mini btn-red" data-f="冷热" data-action="clearSelect">清除</button>
+        </div>
+        <button class="card-toggle" data-action="fold">▼</button>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <div class="tag" f="冷热" v="热号">热号</div><div class="tag" f="冷热" v="温号">温号</div><div class="tag" f="冷热" v="冷号">冷号</div>
+        </div>
+        <button class="btn-line" style="margin-top:10px;width:100%" data-action="updateHot">更新冷热</button>
+      </div>
+    </div>
+    <div class="disclaimer">本应用仅用于娱乐随机选号工具，仅供参考，非投注建议</div>
+  </div>
+  <div class="page" id="p1">
+    <div class="card">
+      <div class="card-header"><h2>机选设置</h2></div>
+      <div class="card-body">
+        <div style="margin:10px 0">
+          <label>注数：</label>
+          <div class="num-input-group">
+            <input type="number" id="lotCount" min="1" max="49" value="5" inputmode="numeric">
+          </div>
+          <div class="quick-btns">
+            <button class="quick-btn" data-count="1">1注</button>
+            <button class="quick-btn" data-count="3">3注</button>
+            <button class="quick-btn" data-count="5">5注</button>
+            <button class="quick-btn" data-count="10">10注</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:center;margin:4px 0">
+          <button class="btn" data-action="runLottery" style="width:200px">按条件机选</button>
+        </div>
+        <div class="share-btn-group">
+          <button class="btn-line" data-action="copyLotteryResult">复制结果</button>
+          <button class="btn-line" data-action="copyLotteryText">复制文案</button>
+          <button class="btn-line" data-action="excludeLotteryResult">排除本次号码</button>
+        </div>
+        <p style="font-size:12px;color:var(--sub);margin-top:8px;text-align:center">点击号码可单独替换，所有号码自动去重</p>
+        <div class="disclaimer">机选结果仅为娱乐随机生成，非投注建议</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>机选结果</h2></div>
+      <div class="card-body" id="smartResult">
+        <div class="empty-tip">请先点击「按条件机选」生成号码</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h2>机选历史</h2>
+        <button class="btn-mini btn-red" data-action="clearSmartHistory">清空历史</button>
+      </div>
+      <div class="card-body" id="smartHistory"></div>
+    </div>
+  </div>
+  <div class="page" id="p2">
+    <div class="card">
+      <div class="card-header"><h2>特号遗漏统计</h2></div>
+      <button class="card-toggle" data-action="fold">▼</button>
+      <div class="card-body">
+        <p style="font-size:12px;color:var(--sub);margin-bottom:8px">红色数字为未开出期数，点击可直接筛选对应号码</p>
+        <div id="missStats" class="miss-stats"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>生肖频次统计</h2></div>
+      <button class="card-toggle" data-action="fold">▼</button>
+      <div class="card-body">
+        <p style="font-size:12px;color:var(--sub);margin-bottom:8px">红色=往期热生肖 | 蓝色=往期冷生肖 | 蓝色边框=当年生肖 | 点击可直接筛选</p>
+        <div id="zodiacStats" class="zodiac-stats"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>尾数频次统计</h2></div>
+      <button class="card-toggle" data-action="fold">▼</button>
+      <div class="card-body">
+        <p style="font-size:12px;color:var(--sub);margin-bottom:8px">红色=往期热尾数 | 蓝色=往期冷尾数 | 点击可直接筛选</p>
+        <div id="tailStats" class="tail-stats"></div>
+        <div class="zodiac-rank-group">
+          <div class="zodiac-rank-title zodiac-hot">🔥 热门尾数排行</div>
+          <div id="tailHotRank"></div>
+        </div>
+        <div class="zodiac-rank-group">
+          <div class="zodiac-rank-title zodiac-cold">🧊 冷门尾数排行</div>
+          <div id="tailColdRank"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>生肖热冷排行</h2></div>
+      <button class="card-toggle" data-action="fold">▼</button>
+      <div class="card-body">
+        <div class="zodiac-rank-group">
+          <div class="zodiac-rank-title zodiac-hot">🔥 热门生肖排行</div>
+          <div id="zodiacHotRank"></div>
+        </div>
+        <div class="zodiac-rank-group">
+          <div class="zodiac-rank-title zodiac-cold">🧊 冷门生肖排行</div>
+          <div id="zodiacColdRank"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card fold">
+      <div class="card-header"><h2>历史开奖生肖对照</h2></div>
+      <button class="card-toggle rot" data-action="fold">▼</button>
+      <div class="card-body" id="zodiacDrawList">
+        <div class="empty-tip">请先在数据页面添加记录</div>
+      </div>
+    </div>
+  </div>
+  <div class="page" id="p3">
+    <div class="card">
+      <div class="card-header"><h2>添加开奖记录</h2></div>
+      <div class="card-body">
+        <div class="input-box" style="margin-bottom:8px">
+          <label>期数</label>
+          <div class="num-input-group">
+            <input type="text" id="drawIssue" placeholder="期数" inputmode="numeric">
+            <button class="btn-mini" data-action="quickIssue">快捷期数</button>
+          </div>
+        </div>
+        <div class="input-box">
+          <label>开奖号码（7个，点/空格/逗号分隔，前6个常规号，最后1个特别号）</label>
+          <input type="text" id="drawFullNums" placeholder="例：01.02.03.04.05.06.29" inputmode="numeric">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn" style="flex:1" data-action="addDraw">添加记录</button>
+          <button class="btn" style="flex:1" data-action="syncDrawHistory" id="syncBtn">最新一期</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn" style="flex:1" data-action="openBatchDrawModal">批量导入</button>
+          <button class="btn" style="flex:1" data-action="syncYearHistory">同步历史记录</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h2>开奖历史</h2>
+        <div class="btn-group">
+          <button class="btn-mini btn-red" data-action="clearDrawHistory">一键清空</button>
+        </div>
+      </div>
+      <div class="card-body" id="drawList">
+        <div class="empty-tip">暂无记录</div>
+      </div>
+    </div>
+  </div>
+  <div class="page" id="p4">
+    <div class="card">
+      <div class="card-header"><h2>我的收藏</h2></div>
+      <div class="card-body">
+        <div id="myNums" class="top-nums" style="position:static;max-height:none"></div>
+        <button class="btn-line" style="margin-top:10px" data-action="clearMy">清空收藏</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2>设置</h2></div>
+      <div class="card-body">
+        <button class="btn-line" data-action="clearStorage">清空所有数据</button>
+      </div>
+    </div>
+    <div class="disclaimer">
+      所有数据均存储在您的本地设备中，清除数据或卸载浏览器将导致数据丢失。<br><br>
+      本工具仅用于娱乐，禁止未成年人使用。
+    </div>
+  </div>
+</div>
+<div class="menu">
+  <button class="active" data-page="0">筛选</button>
+  <button data-page="1">机选</button>
+  <button data-page="2">分析</button>
+  <button data-page="3">数据</button>
+  <button data-page="4">我的</button>
+</div>
+<div class="back-top" id="backTop">↑</div>
+<div id="lotteryResultCard"></div>
+<script>
+const CONSTANTS = {
+  VERSION: '1.0.8',
+  MAX_NUMBER: 49,
+  MAX_DRAW_HISTORY: 365,
+  MAX_SMART_HISTORY: 30,
+  MAX_FILTER_SAVES: 30,
+  BASE_YEAR: 2026,
+  ZODIAC_CYCLE: ["马","蛇","龙","兔","虎","牛","鼠","猪","狗","鸡","猴","羊"],
+  DEBOUNCE_DELAY: 100,
+  MAX_EXCLUDE_HISTORY: 50,
+  NORMAL_NUM_COUNT: 6,
+  SPECIAL_NUM_COUNT: 1,
+  FULL_NUM_COUNT: 7,
+  HISTORY_API_URL: 'https://macaumarksix.com/api/macaujc2.com',
+
+};
+const MAPS = {
+  color: {
+    "红色": [1,2,7,8,12,13,18,19,23,24,29,30,34,35,40,45,46],
+    "蓝色": [3,4,9,10,14,15,20,25,26,31,36,37,41,42,47,48],
+    "绿色": [5,6,11,16,17,21,22,27,28,32,33,38,39,43,44,49]
+  },
+  element: {
+    "水": [1,14,15,22,23,30,31,44,45],
+    "金": [4,5,12,13,26,27,34,35,42,43],
+    "木": [8,9,16,17,24,25,38,39,46,47],
+    "火": [2,3,10,11,18,19,32,33,40,41,48,49],
+    "土": [6,7,20,21,28,29,36,37]
+  },
+  category: {
+    "家禽": [1,6,8,9,10,12,13,18,20,21,22,24,25,30,32,33,34,36,37,42,44,45,46,48,49],
+    "野兽": [2,3,4,5,7,11,14,15,16,17,19,23,26,27,28,29,31,35,38,39,40,41,43,47]
+  }
+};
+const STATE = {
+  dom: {},
+  nums: [],
+  zodiacMap: {},
+  zodiacNumCount: {},
+  excluded: [],
+  excludeHistory: [],
+  excludeLocked: false,
+  my: [],
+  smartHistory: [],
+  drawHistory: [],
+  saveFilters: [],
+  currentLotteryResult: [],
+  currentPage: 0,
+  filterShowAll: false,
+  drawShowCount: 10,
+  scrollPositions: {},
+  renderTimer: null,
+  longPressTimer: null,
+  loadingTimer: null,
+  isSyncing: false,
+
+};
+const UTILS = {
+  // 新增：繁体转简体工具函数，处理接口返回的繁体生肖
+  traditionalToSimplified: (str) => {
+    const map = { '雞': '鸡', '馬': '马', '龍': '龙', '豬': '猪', '鼠': '鼠', '牛': '牛', '虎': '虎', '兔': '兔', '蛇': '蛇', '羊': '羊', '猴': '猴', '狗': '狗' };
+    return str.replace(/[雞馬龍豬]/g, m => map[m] || m);
+  },
+  escapeHtml: (str) => {
+    if (!str) return '';
+    return str.replace(/[&<>"']/g, (m) => {
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return map[m];
+    });
+  },
+  padNum: (n) => String(n).padStart(2, '0'),
+  debounce: (fn, delay) => {
+    let timer = null;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn.apply(this, args), delay);
+    };
+  },
+  throttle: (fn, delay) => {
+    let last = 0;
+    return (...args) => {
+      const now = Date.now();
+      if (now - last >= delay) {
+        last = now;
+        return fn.apply(this, args);
+      }
+    };
+  },
+  vibrate: (duration = 10) => {
+    if (navigator.vibrate) navigator.vibrate(duration);
+  },
+  safeParse: (str, defaultValue = []) => {
+    try {
+      return JSON.parse(str) || defaultValue;
+    } catch (e) {
+      console.warn('JSON解析失败', e);
+      return defaultValue;
+    }
+  },
+  storage: {
+    get: (key, defaultValue = []) => {
+      try {
+        return UTILS.safeParse(localStorage.getItem(key), defaultValue);
+      } catch (e) {
+        console.warn('本地存储读取失败', e);
+        return defaultValue;
+      }
+    },
+    set: (key, value) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (e) {
+        console.warn('本地存储写入失败', e);
+        TOAST.show('存储失败，请清理本地存储空间', 2000);
+        return false;
+      }
+    },
+    remove: (key) => {
+      try {
+        localStorage.removeItem(key);
+      } catch (e) {
+        console.warn('本地存储删除失败', e);
+      }
+    },
+    clear: () => {
+      try {
+        localStorage.clear();
+      } catch (e) {
+        console.warn('本地存储清空失败', e);
+      }
+    }
+  },
+  copyText: async (text) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'absolute';
+      textarea.style.left = '-9999px';
+      textarea.style.top = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const result = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return result;
+    } catch (e) {
+      console.error('复制失败', e);
+      return false;
+    }
+  },
+  scrollToElement: (selector, offset = 0) => {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.pageYOffset - offset;
+    window.scrollTo({ top, behavior: 'smooth' });
+  },
+  validNums: (nums) => {
+    const valid = nums.filter(n => !isNaN(n) && n >= 1 && n <= CONSTANTS.MAX_NUMBER);
+    return [...new Set(valid)];
+  },
+  formatNumsInput: (inputStr, count = null) => {
+    const nums = inputStr.split(/[\s,，.、+]+/).map(n => parseInt(n.trim())).filter(n => !isNaN(n));
+    const valid = UTILS.validNums(nums);
+    if (count && valid.length !== count) return null;
+    return valid;
+  },
+  calcMissCount: () => {
+    const missMap = {};
+    for (let i = 1; i <= CONSTANTS.MAX_NUMBER; i++) {
+      missMap[i] = 0;
+    }
+    for (let i = 0; i < STATE.drawHistory.length; i++) {
+      const specialNum = STATE.drawHistory[i].specialNum;
+      if (missMap[specialNum] === 0) {
+        missMap[specialNum] = i;
+      }
+    }
+    for (let key in missMap) {
+      if (missMap[key] === 0) {
+        missMap[key] = STATE.drawHistory.length;
+      }
+    }
+    return missMap;
+  }
+};
+const TOAST = {
+  el: null,
+  timer: null,
+  init: () => {
+    TOAST.el = document.getElementById('toast');
+  },
+  show: (text, duration = 1500, isLoading = false) => {
+    clearTimeout(TOAST.timer);
+    TOAST.el.innerHTML = isLoading ? `
+      <div class="loading-dot"></div>
+      <div class="loading-dot"></div>
+      <div class="loading-dot"></div>
+      <span>${text}</span>
+    ` : text;
+    TOAST.el.classList.toggle('loading', isLoading);
+    TOAST.el.classList.add('show');
+    if (!isLoading) {
+      TOAST.timer = setTimeout(() => TOAST.hide(), duration);
+    }
+  },
+  hide: () => {
+    clearTimeout(TOAST.timer);
+    TOAST.el.classList.remove('show', 'loading');
+  }
+};
+const MODAL = {
+  activeModal: null,
+  init: () => {
+    document.querySelectorAll('.modal').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) MODAL.close(modal.id);
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && MODAL.activeModal) {
+        MODAL.close(MODAL.activeModal);
+      }
+    });
+  },
+  open: (id) => {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.classList.add('active');
+    MODAL.activeModal = id;
+    const firstInput = modal.querySelector('input');
+    if (firstInput) setTimeout(() => firstInput.focus(), 100);
+  },
+  close: (id) => {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.classList.remove('active');
+    if (MODAL.activeModal === id) MODAL.activeModal = null;
+  },
+  closeAll: () => {
+    document.querySelectorAll('.modal.active').forEach(modal => {
+      modal.classList.remove('active');
+    });
+    MODAL.activeModal = null;
+  }
+};
+const APP = {
+  initZodiac: () => {
+    const getCurrentZodiacIndex = () => {
+      const year = new Date().getFullYear();
+      const offset = (year - CONSTANTS.BASE_YEAR) % 12;
+      return offset >= 0 ? offset : offset + 12;
+    };
+    const generateDynamicZodiacMap = () => {
+      const map = {};
+      const startIndex = getCurrentZodiacIndex();
+      for (let n = 1; n <= CONSTANTS.MAX_NUMBER; n++) {
+        const idx = (startIndex + n - 1) % 12;
+        map[n] = CONSTANTS.ZODIAC_CYCLE[idx];
+      }
+      return map;
+    };
+    STATE.zodiacMap = generateDynamicZodiacMap();
+    const getZodiacNumCount = () => {
+      const count = {};
+      CONSTANTS.ZODIAC_CYCLE.forEach(z => count[z] = 0);
+      for (let n = 1; n <= CONSTANTS.MAX_NUMBER; n++) {
+        count[STATE.zodiacMap[n]]++;
+      }
+      return count;
+    };
+    STATE.zodiacNumCount = getZodiacNumCount();
+  },
+  initNums: () => {
+    const nums = [];
+    for (let n = 1; n <= CONSTANTS.MAX_NUMBER; n++) {
+      const s = UTILS.padNum(n);
+      const color = Object.keys(MAPS.color).find(k => MAPS.color[k].includes(n));
+      const element = Object.keys(MAPS.element).find(k => MAPS.element[k].includes(n));
+      nums.push({
+        num: n,
+        str: s,
+        色: color,
+        生肖: STATE.zodiacMap[n],
+        五行: element,
+        生肖五行: `${STATE.zodiacMap[n]}/${element}`,
+        头: Math.floor(n / 10),
+        尾: n % 10,
+        尾合: (Math.floor(n / 10) + n % 10) % 10,
+        类型: Object.keys(MAPS.category).find(k => MAPS.category[k].includes(n)),
+        大小: n > 24 ? '大' : '小',
+        单双: n % 2 === 1 ? '单' : '双',
+        冷热: '温号',
+        hit: 0
+      });
+    }
+    STATE.nums = nums;
+  },
+  initDomCache: () => {
+    STATE.dom = {
+      count: document.getElementById('count'),
+      filterCountTip: document.getElementById('filterCountTip'),
+      topNums: document.getElementById('topNums'),
+      excludeGrid: document.getElementById('excludeGrid'),
+      excludeCount: document.getElementById('excludeCount'),
+      remainCount: document.getElementById('remainCount'),
+      excludeLock: document.getElementById('excludeLock'),
+      undoBtn: document.getElementById('undoBtn'),
+      saveFilterList: document.getElementById('saveFilterList'),
+      smartResult: document.getElementById('smartResult'),
+      smartHistory: document.getElementById('smartHistory'),
+      drawList: document.getElementById('drawList'),
+      missStats: document.getElementById('missStats'),
+      zodiacStats: document.getElementById('zodiacStats'),
+      zodiacHotRank: document.getElementById('zodiacHotRank'),
+      zodiacColdRank: document.getElementById('zodiacColdRank'),
+      tailStats: document.getElementById('tailStats'),
+      tailHotRank: document.getElementById('tailHotRank'),
+      tailColdRank: document.getElementById('tailColdRank'),
+      zodiacDrawList: document.getElementById('zodiacDrawList'),
+      myNums: document.getElementById('myNums'),
+      backTop: document.getElementById('backTop'),
+      lotCount: document.getElementById('lotCount'),
+      filterNameInput: document.getElementById('filterNameInput'),
+      filterEditIndex: document.getElementById('filterEditIndex'),
+      batchExcludeInput: document.getElementById('batchExcludeInput'),
+      drawIssue: document.getElementById('drawIssue'),
+      drawFullNums: document.getElementById('drawFullNums'),
+      editDrawIssue: document.getElementById('editDrawIssue'),
+      editDrawNormalNums: document.getElementById('editDrawNormalNums'),
+      editDrawSpecialNum: document.getElementById('editDrawSpecialNum'),
+      editDrawIndex: document.getElementById('editDrawIndex'),
+      batchDrawText: document.getElementById('batchDrawText'),
+      syncBtn: document.getElementById('syncBtn'),
+      pages: document.querySelectorAll('.page'),
+      menuBtns: document.querySelectorAll('.menu button'),
+      tags: document.querySelectorAll('.tag'),
+      loadingWrap: document.getElementById('loadingWrap')
+    };
+  },
+  initStorageData: () => {
+    STATE.excluded = UTILS.storage.get('ex', []);
+    STATE.excludeLocked = UTILS.storage.get('el', false);
+    STATE.my = UTILS.storage.get('my', []);
+    STATE.smartHistory = UTILS.storage.get('smartHistory', []);
+    const rawDraw = UTILS.storage.get('draw', []);
+    if (rawDraw.length > 0 && rawDraw[0].normalNums === undefined) {
+      STATE.drawHistory = [];
+      UTILS.storage.set('draw', []);
+    } else {
+      STATE.drawHistory = rawDraw;
+    }
+    STATE.saveFilters = UTILS.storage.get('filterSaves', []);
+    STATE.currentPage = UTILS.storage.get('currentPage', 0);
+  },
+  initEvents: () => {
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-action], [data-page], [data-f], [data-count], .tag, .card-toggle, .zodiac-item, .zodiac-rank-item, .miss-item');
+      if (!target) return;
+      if (target.hasAttribute('data-page')) {
+        STATE.scrollPositions[STATE.currentPage] = window.scrollY;
+        APP.goPage(parseInt(target.getAttribute('data-page')));
+        return;
+      }
+      if (target.classList.contains('card-toggle')) {
+        APP.foldCard(target);
+        return;
+      }
+      if (target.classList.contains('tag')) {
+        APP.toggleTag(target);
+        return;
+      }
+      if (target.hasAttribute('data-f')) {
+        const f = target.getAttribute('data-f');
+        const action = target.getAttribute('data-action');
+        if (action === 'selectAll') APP.selectAll(f);
+        if (action === 'invertSelect') APP.invertSelect(f);
+        if (action === 'clearSelect') APP.clearSelect(f);
+        if (action === 'resetFilter') APP.resetFilter(f);
+        return;
+      }
+      if (target.hasAttribute('data-count')) {
+        const count = parseInt(target.getAttribute('data-count'));
+        STATE.dom.lotCount.value = count;
+        return;
+      }
+      if (target.classList.contains('zodiac-item') || target.classList.contains('zodiac-rank-item') || target.classList.contains('miss-item')) {
+        const type = target.getAttribute('data-type');
+        const value = target.getAttribute('data-value');
+        if (type && value) {
+          APP.jumpToFilter(type, value);
+        }
+        return;
+      }
+      const action = target.getAttribute('data-action');
+      if (action && ACTIONS[action]) {
+        ACTIONS[action](e);
+        UTILS.vibrate();
+      }
+    });
+    STATE.dom.topNums.addEventListener('touchstart', (e) => {
+      const target = e.target.closest('.num-ball');
+      if (!target) return;
+      const num = parseInt(target.getAttribute('data-num'));
+      STATE.longPressTimer = setTimeout(() => {
+        target.classList.add('long-press');
+        APP.toggleMy(num);
+        UTILS.vibrate(50);
+        TOAST.show(STATE.my.includes(num) ? '已收藏' : '已取消收藏');
+        e.preventDefault();
+        setTimeout(() => target.classList.remove('long-press'), 300);
+      }, 500);
+    });
+    STATE.dom.topNums.addEventListener('touchend', () => {
+      clearTimeout(STATE.longPressTimer);
+    });
+    STATE.dom.topNums.addEventListener('touchmove', () => {
+      clearTimeout(STATE.longPressTimer);
+    });
+    STATE.dom.topNums.addEventListener('click', (e) => {
+      const target = e.target.closest('.num-ball');
+      if (!target) return;
+      const num = parseInt(target.getAttribute('data-num'));
+      APP.toggleExclude(num);
+    });
+    STATE.dom.excludeLock.addEventListener('change', (e) => {
+      STATE.excludeLocked = e.target.checked;
+      UTILS.storage.set('el', STATE.excludeLocked);
+      TOAST.show(STATE.excludeLocked ? '已锁定排除' : '已解锁排除');
+      APP.renderExcludeGrid();
+    });
+    STATE.dom.backTop.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    window.addEventListener('scroll', UTILS.throttle(() => {
+      const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+      STATE.dom.backTop.classList.toggle('show', scrollTop > 300);
+      STATE.scrollPositions[STATE.currentPage] = scrollTop;
+    }, 100));
+    STATE.dom.smartResult.addEventListener('click', (e) => {
+      const target = e.target.closest('.num-ball');
+      if (!target) return;
+      const oldNum = parseInt(target.getAttribute('data-num'));
+      APP.replaceNum(target, oldNum);
+    });
+    window.addEventListener('load', () => {
+      clearTimeout(STATE.loadingTimer);
+      STATE.loadingTimer = setTimeout(() => {
+        STATE.dom.loadingWrap.classList.add('hide');
+        setTimeout(() => STATE.dom.loadingWrap.style.display = 'none', 300);
+      }, 300);
+    });
+    STATE.dom.drawFullNums.addEventListener('blur', (e) => {
+      const val = e.target.value.trim();
+      if (!val) return;
+      const nums = UTILS.formatNumsInput(val);
+      if (nums.length) {
+        e.target.value = nums.map(n => UTILS.padNum(n)).join(' ');
+      }
+    });
+    STATE.dom.editDrawNormalNums.addEventListener('blur', (e) => {
+      const val = e.target.value.trim();
+      if (!val) return;
+      const nums = UTILS.formatNumsInput(val);
+      if (nums.length) {
+        e.target.value = nums.map(n => UTILS.padNum(n)).join(' ');
+      }
+    });
+    STATE.dom.editDrawSpecialNum.addEventListener('blur', (e) => {
+      const val = e.target.value.trim();
+      if (!val) return;
+      const nums = UTILS.formatNumsInput(val, 1);
+      if (nums.length) {
+        e.target.value = UTILS.padNum(nums[0]);
+      }
+    });
+  },
+  goPage: (index) => {
+    STATE.currentPage = index;
+    STATE.dom.pages.forEach((p, i) => p.classList.toggle('active', i === index));
+    STATE.dom.menuBtns.forEach((b, i) => b.classList.toggle('active', i === index));
+    setTimeout(() => {
+      const scrollPos = STATE.scrollPositions[index] || 0;
+      window.scrollTo({ top: scrollPos, behavior: 'auto' });
+    }, 10);
+    UTILS.storage.set('currentPage', index);
+  },
+  foldCard: (el) => {
+    el.classList.toggle('rot');
+    el.closest('.card').classList.toggle('fold');
+  },
+  toggleTag: (el) => {
+    el.classList.toggle('active');
+    APP.saveFilterData();
+    APP.updateFilterCountTip();
+    APP.debounceRenderAll();
+  },
+  selectAll: (f) => {
+    document.querySelectorAll(`.tag[f="${f}"]`).forEach(t => t.classList.add('active'));
+    APP.saveFilterData();
+    APP.updateFilterCountTip();
+    APP.debounceRenderAll();
+  },
+  invertSelect: (f) => {
+    document.querySelectorAll(`.tag[f="${f}"]`).forEach(t => t.classList.toggle('active'));
+    APP.saveFilterData();
+    APP.updateFilterCountTip();
+    APP.debounceRenderAll();
+  },
+  clearSelect: (f) => {
+    document.querySelectorAll(`.tag[f="${f}"]`).forEach(t => t.classList.remove('active'));
+    APP.saveFilterData();
+    APP.updateFilterCountTip();
+    APP.debounceRenderAll();
+  },
+  resetFilter: (f) => {
+    document.querySelectorAll(`.tag[f="${f}"]`).forEach(t => t.classList.remove('active'));
+    APP.saveFilterData();
+    APP.updateFilterCountTip();
+    APP.debounceRenderAll();
+    TOAST.show('已重置该维度筛选');
+  },
+  saveFilterData: () => {
+    const d = [];
+    document.querySelectorAll('.tag.active').forEach(t => {
+      d.push({ f: t.getAttribute('f'), v: t.getAttribute('v') });
+    });
+    UTILS.storage.set('filter', d);
+  },
+  restoreFilterData: () => {
+    const d = UTILS.storage.get('filter', []);
+    d.forEach(({ f, v }) => {
+      const t = document.querySelector(`.tag[f="${f}"][v="${v}"]`);
+      if (t) t.classList.add('active');
+    });
+    APP.updateFilterCountTip();
+  },
+  updateFilterCountTip: () => {
+    const count = document.querySelectorAll('.tag.active').length;
+    STATE.dom.filterCountTip.textContent = `已选${count}个条件`;
+  },
+  debounceRenderAll: UTILS.debounce(() => {
+    requestAnimationFrame(() => APP.renderAll());
+  }, CONSTANTS.DEBOUNCE_DELAY),
+  renderAll: () => {
+    const list = APP.getFilterResult();
+    STATE.dom.count.textContent = list.length;
+    if (list.length === 0) {
+      STATE.dom.topNums.innerHTML = '<div class="empty-tip" style="padding:8px 0">暂无符合条件号码</div>';
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    list.forEach(o => {
+      const item = document.createElement('div');
+      item.className = 'num-item';
+      item.innerHTML = `
+        <div class="num-ball ${o.色}" data-num="${o.num}" title="尾合${o.尾合}">${o.str}</div>
+        <div class="tag-zodiac">${o.生肖}</div>
+      `;
+      fragment.appendChild(item);
+    });
+    STATE.dom.topNums.innerHTML = '';
+    STATE.dom.topNums.appendChild(fragment);
+  },
+  getFilterResult: () => {
+    const f = {};
+    document.querySelectorAll('.tag.active').forEach(e => {
+      const k = e.getAttribute('f');
+      f[k] = f[k] || new Set();
+      f[k].add(e.getAttribute('v'));
+    });
+    return STATE.nums.filter(o => {
+      if (STATE.excluded.includes(o.num)) return false;
+      if (f.色 && !f.色.has(o.色)) return false;
+      if (f.生肖 && !f.生肖.has(o.生肖)) return false;
+      if (f.头 && !f.头.has(String(o.头))) return false;
+      if (f.尾 && !f.尾.has(String(o.尾))) return false;
+      if (f.尾合 && !f.尾合.has(String(o.尾合))) return false;
+      if (f.五行 && !f.五行.has(o.五行)) return false;
+      if (f.类型 && !f.类型.has(o.类型)) return false;
+      if (f.冷热 && !f.冷热.has(o.冷热)) return false;
+      if (f.大小单双) {
+        const key = o.大小 + o.单双;
+        if (!f.大小单双.has(key)) return false;
+      }
+      if (f.色单双) {
+        const key = o.色.charAt(0) + o.单双;
+        if (!f.色单双.has(key)) return false;
+      }
+      return true;
+    });
+  },
+  toggleExclude: (n) => {
+    if (STATE.excludeLocked) {
+      TOAST.show('排除已锁定，无法修改');
+      return;
+    }
+    const i = STATE.excluded.indexOf(n);
+    if (i === -1) {
+      STATE.excludeHistory.push([n, 'add']);
+      STATE.excluded.push(n);
+    } else {
+      STATE.excludeHistory.push([n, 'remove']);
+      STATE.excluded.splice(i, 1);
+    }
+    if (STATE.excludeHistory.length > CONSTANTS.MAX_EXCLUDE_HISTORY) STATE.excludeHistory.shift();
+    UTILS.storage.set('ex', STATE.excluded);
+    APP.renderExcludeGrid();
+    APP.debounceRenderAll();
+    STATE.dom.undoBtn.disabled = STATE.excludeHistory.length === 0;
+  },
+  undoExclude: () => {
+    if (STATE.excludeLocked || STATE.excludeHistory.length === 0) return;
+    const last = STATE.excludeHistory.pop();
+    const [n, action] = last;
+    if (action === 'add') {
+      const i = STATE.excluded.indexOf(n);
+      if (i > -1) STATE.excluded.splice(i, 1);
+    } else {
+      if (!STATE.excluded.includes(n)) STATE.excluded.push(n);
+    }
+    UTILS.storage.set('ex', STATE.excluded);
+    APP.renderExcludeGrid();
+    APP.debounceRenderAll();
+    STATE.dom.undoBtn.disabled = STATE.excludeHistory.length === 0;
+    TOAST.show('已撤销');
+  },
+  renderExcludeGrid: () => {
+    const fragment = document.createDocumentFragment();
+    for (let n = 1; n <= CONSTANTS.MAX_NUMBER; n++) {
+      const tag = document.createElement('div');
+      tag.className = `exclude-tag ${STATE.excluded.includes(n) ? 'excluded' : ''} ${STATE.excludeLocked ? 'disabled' : ''}`;
+      tag.textContent = UTILS.padNum(n);
+      tag.setAttribute('data-num', n);
+      if (!STATE.excludeLocked) {
+        tag.addEventListener('click', () => APP.toggleExclude(n));
+      }
+      fragment.appendChild(tag);
+    }
+    STATE.dom.excludeGrid.innerHTML = '';
+    STATE.dom.excludeGrid.appendChild(fragment);
+    STATE.dom.excludeCount.textContent = STATE.excluded.length;
+    STATE.dom.remainCount.textContent = CONSTANTS.MAX_NUMBER - STATE.excluded.length;
+    STATE.dom.excludeLock.checked = STATE.excludeLocked;
+    STATE.dom.undoBtn.disabled = STATE.excludeHistory.length === 0;
+  },
+  toggleMy: (n) => {
+    const i = STATE.my.indexOf(n);
+    i > -1 ? STATE.my.splice(i, 1) : STATE.my.push(n);
+    UTILS.storage.set('my', STATE.my);
+    APP.renderMy();
+  },
+  renderMy: () => {
+    const list = STATE.my.map(n => STATE.nums.find(o => o.num === n)).filter(Boolean);
+    const fragment = document.createDocumentFragment();
+    list.forEach(o => {
+      const item = document.createElement('div');
+      item.className = 'num-item';
+      item.innerHTML = `<div class="num-ball ${o.色}">${o.str}</div><div class="tag-zodiac">${o.生肖}</div>`;
+      fragment.appendChild(item);
+    });
+    STATE.dom.myNums.innerHTML = '';
+    STATE.dom.myNums.appendChild(fragment);
+  },
+  runLottery: () => {
+    const need = parseInt(STATE.dom.lotCount.value) || 5;
+    if (need < 1 || need > CONSTANTS.MAX_NUMBER) {
+      TOAST.show('请输入1-49之间的注数');
+      return;
+    }
+    const base = APP.getFilterResult();
+    if (base.length < need) {
+      TOAST.show(`符合条件号码仅${base.length}个，无法生成${need}注`);
+      return;
+    }
+    TOAST.show('正在生成号码...', 800, true);
+    setTimeout(() => {
+      const zodiacCount = APP.countZodiac();
+      const hotZodiacs = Object.entries(zodiacCount).sort((a, b) => b[1] - a[1]).map(e => e[0]);
+      const hotPool = base.filter(o => hotZodiacs.includes(o.生肖));
+      const weightPool = [...base, ...hotPool];
+      const res = [];
+      const tmp = [...weightPool];
+      while (res.length < need && tmp.length) {
+        const i = Math.floor(Math.random() * tmp.length);
+        const o = tmp[i];
+        if (!res.some(x => x.num === o.num)) {
+          res.push(o);
+          tmp.splice(i, 1);
+        }
+      }
+      STATE.currentLotteryResult = res;
+      const fragment = document.createDocumentFragment();
+      const numsContainer = document.createElement('div');
+      numsContainer.className = 'lottery-nums';
+      numsContainer.style.alignItems = 'flex-start';
+      res.forEach(x => {
+        const item = document.createElement('div');
+        item.className = 'num-item';
+        item.innerHTML = `
+          <div class="num-ball ${x.色}" data-num="${x.num}">${x.str}</div>
+          <div class="tag-zodiac">${x.生肖}</div>
+        `;
+        numsContainer.appendChild(item);
+      });
+      fragment.appendChild(numsContainer);
+      STATE.dom.smartResult.innerHTML = '';
+      STATE.dom.smartResult.appendChild(fragment);
+      APP.updateShareImageContent(res);
+      const filterData = UTILS.storage.get('filter', []);
+      STATE.smartHistory.unshift({
+        time: new Date().toLocaleString(),
+        count: need,
+        nums: res.map(x => x.str).join(' '),
+        zodiacs: res.map(x => x.生肖).join(' '),
+        filter: filterData
+      });
+      if (STATE.smartHistory.length > CONSTANTS.MAX_SMART_HISTORY) {
+        STATE.smartHistory.splice(CONSTANTS.MAX_SMART_HISTORY);
+      }
+      UTILS.storage.set('smartHistory', STATE.smartHistory);
+      APP.renderSmartHistory();
+      UTILS.scrollToElement('#smartResult', 100);
+      TOAST.hide();
+      TOAST.show(`机选完成，共${need}注`);
+    }, 800);
+  },
+  replaceNum: (el, oldNum) => {
+    const numItem = el.closest('.num-item');
+    const parentContainer = el.closest('.lottery-nums');
+    const curNums = Array.from(parentContainer.querySelectorAll('.num-ball')).map(x => parseInt(x.getAttribute('data-num')));
+    const base = APP.getFilterResult().filter(o => !curNums.includes(o.num));
+    if (!base.length) {
+      TOAST.show('无可用替换号码');
+      return;
+    }
+    TOAST.show('正在替换号码...', 500, true);
+    setTimeout(() => {
+      const zodiacCount = APP.countZodiac();
+      const hotZodiacs = Object.entries(zodiacCount).sort((a, b) => b[1] - a[1]).map(e => e[0]);
+      const hotPool = base.filter(o => hotZodiacs.includes(o.生肖));
+      const weightPool = hotPool.length ? [...hotPool, ...base] : base;
+      const newNum = weightPool[Math.floor(Math.random() * weightPool.length)];
+      el.textContent = newNum.str;
+      el.className = `num-ball ${newNum.色}`;
+      el.setAttribute('data-num', newNum.num);
+      numItem.querySelector('.tag-zodiac').textContent = newNum.生肖;
+      const index = STATE.currentLotteryResult.findIndex(o => o.num === oldNum);
+      if (index > -1) STATE.currentLotteryResult[index] = newNum;
+      APP.updateShareImageContent(STATE.currentLotteryResult);
+      TOAST.hide();
+      TOAST.show(`已替换为 ${newNum.str}`);
+    }, 500);
+  },
+  updateShareImageContent: (res) => {
+    const card = document.getElementById('lotteryResultCard');
+    card.className = 'lottery-card-light';
+    card.innerHTML = `
+      <div class="lottery-card-title">
+        <h2>小摇筛选 v${CONSTANTS.VERSION}</h2>
+        <p>机选结果 | 仅供娱乐</p>
+      </div>
+      <div class="lottery-card-content">
+        <div class="lottery-nums" style="justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 0">
+          ${res.map(x => `
+            <div class="num-item">
+              <div class="num-ball ${x.色}" style="width:36px;height:36px;border-radius:18px;font-size:16px;">${x.str}</div>
+              <div class="tag-zodiac" style="font-size:11px;">${x.生肖}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="lottery-card-time">生成时间：${new Date().toLocaleString()}</div>
+      </div>
+      <div class="lottery-card-disclaimer">
+        本结果仅为娱乐随机生成，非投注建议，不提供任何号码预测服务。<br>
+        未成年人禁止使用。
+      </div>
+    `;
+  },
+  renderSmartHistory: () => {
+    if (STATE.smartHistory.length === 0) {
+      STATE.dom.smartHistory.innerHTML = '<div class="empty-tip">暂无机选历史</div>';
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    STATE.smartHistory.forEach((it, i) => {
+      const numsArr = it.nums.split(' ');
+      const zodiacsArr = it.zodiacs.split(' ');
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      item.style.flexDirection = 'column';
+      item.style.alignItems = 'flex-start';
+      item.style.gap = '10px';
+      item.innerHTML = `
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center">
+          <span style="font-weight:500">机选${it.count}注</span>
+          <div class="history-btns">
+            <button class="btn-mini" data-action="reuseFilter" data-index="${i}">复用条件</button>
+            <button class="btn-mini" data-action="copyHistory" data-index="${i}">复制</button>
+            <button class="btn-mini btn-red" data-action="deleteSmartHistory" data-index="${i}">删除</button>
+          </div>
+        </div>
+        <div class="lottery-nums" style="align-items:flex-start;margin:0;padding:0;justify-content:flex-start">
+          ${numsArr.map((num, idx) => {
+            const numObj = STATE.nums.find(o => o.str === num);
+            return `
+              <div class="num-item">
+                <div class="num-ball ${numObj?.色 || ''}" style="width:30px;height:30px;border-radius:15px;font-size:12px;">${num}</div>
+                <div class="tag-zodiac">${numObj?.生肖 || zodiacsArr[idx] || ''}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div class="history-time">${it.time}</div>
+      `;
+      fragment.appendChild(item);
+    });
+    STATE.dom.smartHistory.innerHTML = '';
+    STATE.dom.smartHistory.appendChild(fragment);
+  },
+  countZodiac: () => {
+    const cnt = {};
+    CONSTANTS.ZODIAC_CYCLE.forEach(z => cnt[z] = 0);
+    STATE.drawHistory.forEach(it => {
+      const z = STATE.zodiacMap[it.specialNum];
+      if (z) cnt[z]++;
+    });
+    return cnt;
+  },
+  countTail: () => {
+    const cnt = {};
+    for (let i = 0; i < 10; i++) cnt[i] = 0;
+    STATE.drawHistory.forEach(it => {
+      const tail = it.specialNum % 10;
+      cnt[tail]++;
+    });
+    return cnt;
+  },
+  renderMissStats: () => {
+    const missMap = UTILS.calcMissCount();
+    const fragment = document.createDocumentFragment();
+    for (let i = 1; i <= CONSTANTS.MAX_NUMBER; i++) {
+      const item = document.createElement('div');
+      item.className = 'miss-item';
+      item.setAttribute('data-type', '尾');
+      item.setAttribute('data-value', String(i % 10));
+      item.innerHTML = `
+        <div class="miss-num">${UTILS.padNum(i)}</div>
+        <div class="miss-count">${missMap[i]}</div>
+      `;
+      fragment.appendChild(item);
+    }
+    STATE.dom.missStats.innerHTML = '';
+    STATE.dom.missStats.appendChild(fragment);
+  },
+  renderZodiacStats: () => {
+    const curZ = CONSTANTS.ZODIAC_CYCLE[APP.getCurrentZodiacIndex()];
+    const cnt = APP.countZodiac();
+    const max = Math.max(...Object.values(cnt)) || 1;
+    const min = Math.min(...Object.values(cnt)) || 0;
+    const html = CONSTANTS.ZODIAC_CYCLE.map(z => {
+      const isCur = z === curZ;
+      const isHot = cnt[z] === max && max > 0;
+      const isCold = cnt[z] === min;
+      const p = (cnt[z] / max) * 100;
+      const color = isHot ? 'var(--red)' : isCold ? 'var(--blue)' : 'var(--pri)';
+      return `
+        <div class="zodiac-item ${isCur ? 'current' : ''}" data-type="生肖" data-value="${z}">
+          <div class="zodiac-name ${isHot ? 'zodiac-hot' : isCold ? 'zodiac-cold' : ''}">${z}</div>
+          <div class="zodiac-count">${cnt[z]}次</div>
+          <div class="zodiac-progress">
+            <div class="zodiac-progress-bar" style="width:${p}%;background:${color}"></div>
+          </div>
+          <div class="zodiac-num-count">${STATE.zodiacNumCount[z]}码</div>
+        </div>
+      `;
+    }).join('');
+    STATE.dom.zodiacStats.innerHTML = html;
+    const rank = Object.entries(cnt).sort((a, b) => b[1] - a[1]);
+    const hot = rank.slice(0, 6);
+    const cold = rank.slice(-6).reverse();
+    STATE.dom.zodiacHotRank.innerHTML = hot.map(([z, c], i) => `
+      <div class="zodiac-rank-item" data-type="生肖" data-value="${z}">
+        <span>${i+1}. ${z}</span><span>${c}次</span>
+      </div>
+    `).join('');
+    STATE.dom.zodiacColdRank.innerHTML = cold.map(([z, c], i) => `
+      <div class="zodiac-rank-item" data-type="生肖" data-value="${z}">
+        <span>${i+1}. ${z}</span><span>${c}次</span>
+      </div>
+    `).join('');
+  },
+  renderTailStats: () => {
+    const cnt = APP.countTail();
+    const max = Math.max(...Object.values(cnt)) || 1;
+    const min = Math.min(...Object.values(cnt)) || 0;
+    const html = Object.keys(cnt).map(t => {
+      const isHot = cnt[t] === max && max > 0;
+      const isCold = cnt[t] === min;
+      const p = (cnt[t] / max) * 100;
+      const color = isHot ? 'var(--red)' : isCold ? 'var(--blue)' : 'var(--pri)';
+      return `
+        <div class="zodiac-item" data-type="尾" data-value="${t}">
+          <div class="zodiac-name ${isHot ? 'zodiac-hot' : isCold ? 'zodiac-cold' : ''}">尾${t}</div>
+          <div class="zodiac-count">${cnt[t]}次</div>
+          <div class="zodiac-progress">
+            <div class="zodiac-progress-bar" style="width:${p}%;background:${color}"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    STATE.dom.tailStats.innerHTML = html;
+    const rank = Object.entries(cnt).sort((a, b) => b[1] - a[1]);
+    const hot = rank.slice(0, 5);
+    const cold = rank.slice(-5).reverse();
+    STATE.dom.tailHotRank.innerHTML = hot.map(([t, c], i) => `
+      <div class="zodiac-rank-item" data-type="尾" data-value="${t}">
+        <span>${i+1}. 尾${t}</span><span>${c}次</span>
+      </div>
+    `).join('');
+    STATE.dom.tailColdRank.innerHTML = cold.map(([t, c], i) => `
+      <div class="zodiac-rank-item" data-type="尾" data-value="${t}">
+        <span>${i+1}. 尾${t}</span><span>${c}次</span>
+      </div>
+    `).join('');
+  },
+  getCurrentZodiacIndex: () => {
+    const year = new Date().getFullYear();
+    const offset = (year - CONSTANTS.BASE_YEAR) % 12;
+    return offset >= 0 ? offset : offset + 12;
+  },
+  renderSaveFilters: () => {
+    const list = [...STATE.saveFilters].sort((a, b) => b.top - a.top);
+    if (!list.length) {
+      STATE.dom.saveFilterList.innerHTML = '<div class="empty-tip" style="padding:20px 0">暂无保存的筛选方案</div>';
+      return;
+    }
+    let html = '';
+    list.forEach((it, i) => {
+      html += `
+        <div class="save-filter-item">
+          <div class="save-filter-item-header">
+            <span class="save-filter-name">${UTILS.escapeHtml(it.name || `方案${i+1}`)}</span>
+            ${it.top ? '<span class="save-filter-top-tag">置顶</span>' : ''}
+          </div>
+          <div class="save-filter-nums">
+            ${it.result.map(o=>`
+              <div class="num-item">
+                <div class="num-ball ${o.色}" style="width:24px;height:24px;font-size:11px;">${o.str}</div>
+                <div class="tag-zodiac">${o.生肖}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="save-filter-btns">
+            <button class="btn-mini" data-action="toggleFilterTop" data-index="${i}">${it.top?'取消顶':'置顶'}</button>
+            <button class="btn-mini" data-action="loadFilter" data-index="${i}">加载</button>
+            <button class="btn-mini" data-action="editFilterName" data-index="${i}">重命名</button>
+            <button class="btn-mini" data-action="copyFilterResult" data-index="${i}">复制</button>
+
+            <button class="btn-mini btn-red" data-action="delFilter" data-index="${i}">删除</button>
+          </div>
+        </div>
+      `;
+    });
+    STATE.dom.saveFilterList.innerHTML = html;
+  },
+
+
+  jumpToFilter: (type, value) => {
+    document.querySelectorAll(`.tag[f="${type}"]`).forEach(t => t.classList.remove('active'));
+    const targetTag = document.querySelector(`.tag[f="${type}"][v="${value}"]`);
+    if (!targetTag) {
+      TOAST.show('无对应筛选条件');
+      return;
+    }
+    targetTag.classList.add('active');
+    APP.saveFilterData();
+    APP.updateFilterCountTip();
+    const targetCard = document.getElementById(`filter-card-${type}`);
+    if (targetCard) {
+      targetCard.classList.remove('fold');
+      targetCard.querySelector('.card-toggle').classList.add('rot');
+    }
+    APP.goPage(0);
+    APP.renderAll();
+    setTimeout(() => {
+      UTILS.scrollToElement(`#filter-card-${type}`, 100);
+    }, 150);
+    TOAST.show(`已选中${type==='尾'?'尾'+value:value}`);
+  },
+  reuseFilter: (index) => {
+    const item = STATE.smartHistory[index];
+    if (!item || !item.filter) {
+      TOAST.show('无可用筛选条件');
+      return;
+    }
+    STATE.dom.tags.forEach(t => t.classList.remove('active'));
+    item.filter.forEach(({ f, v }) => {
+      const tag = document.querySelector(`.tag[f="${f}"][v="${v}"]`);
+      if (tag) tag.classList.add('active');
+    });
+    APP.saveFilterData();
+    APP.updateFilterCountTip();
+    APP.renderAll();
+    APP.goPage(0);
+    TOAST.show('已加载筛选条件');
+  },
+  renderDrawList: () => {
+    const sorted = [...STATE.drawHistory].sort((a, b) => parseInt(b.issue) - parseInt(a.issue));
+    const total = sorted.length;
+    const showList = sorted.slice(0, STATE.drawShowCount);
+    if (!showList.length) {
+      STATE.dom.drawList.innerHTML = '<div class="empty-tip">暂无记录</div>';
+      STATE.dom.zodiacDrawList.innerHTML = '<div class="empty-tip">暂无记录</div>';
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    showList.forEach((it, i) => {
+      const item = document.createElement('div');
+      item.className = 'draw-history-item';
+      const normalHtml = it.normalNums.map(n => {
+        const numObj = STATE.nums.find(o => o.num === n);
+        return `
+          <div class="num-item">
+            <div class="draw-ball ${numObj?.色 || ''}">${UTILS.padNum(n)}</div>
+            <div class="tag-zodiac">${numObj?.生肖 || ''}</div>
+          </div>
+        `;
+      }).join('');
+      const specialObj = STATE.nums.find(o => o.num === it.specialNum);
+      const specialHtml = `
+        <div class="num-item">
+          <div class="draw-ball ${specialObj?.色 || ''}">${UTILS.padNum(it.specialNum)}</div>
+          <div class="tag-zodiac">${specialObj?.生肖 || ''}</div>
+        </div>
+      `;
+      item.innerHTML = `
+        <div class="draw-issue-row">
+          <span class="draw-issue">第${UTILS.escapeHtml(it.issue)}期</span>
+          <div class="btn-group">
+            <button class="btn-mini" data-action="copyDrawItem" data-index="${i}">复制</button>
+            <button class="btn-mini" data-action="excludeSpecialNum" data-index="${i}">排除特号</button>
+            <button class="btn-mini" data-action="editDraw" data-index="${i}">编辑</button>
+          </div>
+        </div>
+        <div class="draw-nums-row">
+          ${normalHtml}
+          <span class="plus-sep">+</span>
+          ${specialHtml}
+        </div>
+      `;
+      fragment.appendChild(item);
+    });
+    if (total > STATE.drawShowCount) {
+      const loadMore = document.createElement('div');
+      loadMore.className = 'load-more';
+      loadMore.setAttribute('data-action', 'loadMoreDraw');
+      loadMore.textContent = `加载更多（共${total}期）`;
+      fragment.appendChild(loadMore);
+    }
+    STATE.dom.drawList.innerHTML = '';
+    STATE.dom.drawList.appendChild(fragment);
+    const zodiacFragment = document.createDocumentFragment();
+    showList.forEach(it => {
+      const normalHtml = it.normalNums.map(n => {
+        const numObj = STATE.nums.find(o => o.num === n);
+        return `
+          <div class="num-item">
+            <div class="draw-ball ${numObj?.色 || ''}">${UTILS.padNum(n)}</div>
+            <div class="tag-zodiac">${numObj?.生肖 || ''}</div>
+          </div>
+        `;
+      }).join('');
+      const specialObj = STATE.nums.find(o => o.num === it.specialNum);
+      const specialHtml = `
+        <div class="num-item">
+          <div class="draw-ball ${specialObj?.色 || ''}">${UTILS.padNum(it.specialNum)}</div>
+          <div class="tag-zodiac">${specialObj?.生肖 || ''}</div>
+        </div>
+      `;
+      const item = document.createElement('div');
+      item.className = 'draw-history-item';
+      item.innerHTML = `
+        <div class="draw-issue-row">
+          <span class="draw-issue">第${UTILS.escapeHtml(it.issue)}期</span>
+        </div>
+        <div class="draw-nums-row">
+          ${normalHtml}
+          <span class="plus-sep">+</span>
+          ${specialHtml}
+        </div>
+      `;
+      zodiacFragment.appendChild(item);
+    });
+    STATE.dom.zodiacDrawList.innerHTML = '';
+    STATE.dom.zodiacDrawList.appendChild(zodiacFragment);
+  },
+  // 重写：同步最新一期数据核心方法，升级为JSON接口
+  syncDrawHistory: async () => {
+    if (STATE.isSyncing) return;
+    STATE.isSyncing = true;
+    STATE.dom.syncBtn.disabled = true;
+    STATE.dom.syncBtn.textContent = '同步中...';
+    TOAST.show('正在同步最新一期...', 0, true);
+
+    try {
+      // 拉取历史数据
+      const url = CONSTANTS.HISTORY_API_URL;
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1'
+        }
+      });
+
+      if (!response.ok) throw new Error(`请求失败，状态码：${response.status}`);
+      const rawList = await response.json();
+
+      // 接口返回校验
+      if (!Array.isArray(rawList)) {
+        throw new Error('接口返回数据异常');
+      }
+
+      const existIssues = new Set(STATE.drawHistory.map(it => it.issue));
+      let addCount = 0;
+      const newDrawList = [];
+
+      // 解析接口数据
+      rawList.forEach(item => {
+        const { expect, openCode, openTime } = item;
+        if (!expect || !openCode) return;
+
+        // 去重，已存在的期数跳过
+        if (existIssues.has(expect)) return;
+
+        // 解析开奖号码
+        const numArr = openCode.split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n) && n >= 1 && n <= CONSTANTS.MAX_NUMBER);
+        if (numArr.length !== CONSTANTS.FULL_NUM_COUNT) return;
+
+        // 前6个常规号，最后1个特号
+        const normalNums = numArr.slice(0, CONSTANTS.NORMAL_NUM_COUNT);
+        const specialNum = numArr[CONSTANTS.NORMAL_NUM_COUNT];
+
+        // 号码去重校验
+        if (new Set(normalNums).size !== normalNums.length || normalNums.includes(specialNum)) return;
+
+        newDrawList.push({
+          issue: expect,
+          normalNums: normalNums,
+          specialNum: specialNum,
+          time: openTime || new Date().toLocaleString()
+        });
+        addCount++;
+      });
+
+      // 合并数据，按期数倒序，限制最大条数，确保同期只保留一条数据
+      if (newDrawList.length > 0) {
+        // 创建一个映射，确保每个期数只保留一条记录
+        const issueMap = new Map();
+        // 先添加现有数据
+        STATE.drawHistory.forEach(item => {
+          issueMap.set(item.issue, item);
+        });
+        // 再添加新数据，覆盖重复的期数
+        newDrawList.forEach(item => {
+          issueMap.set(item.issue, item);
+        });
+        // 转换为数组并按期数倒序排序
+        STATE.drawHistory = Array.from(issueMap.values())
+          .sort((a, b) => parseInt(b.issue) - parseInt(a.issue))
+          .slice(0, CONSTANTS.MAX_DRAW_HISTORY);
+        
+        UTILS.storage.set('draw', STATE.drawHistory);
+        // 刷新所有相关渲染
+        APP.renderDrawList();
+        APP.renderMissStats();
+        APP.renderZodiacStats();
+        APP.renderTailStats();
+        TOAST.hide();
+        TOAST.show(`同步完成，新增${addCount}条记录`);
+      } else {
+        TOAST.hide();
+        TOAST.show('暂无新的历史数据可同步');
+      }
+    } catch (error) {
+      console.error('同步失败', error);
+      TOAST.hide();
+      TOAST.show(`同步失败：${error.message || '请检查网络或稍后重试'}`, 3000);
+    } finally {
+      STATE.isSyncing = false;
+      STATE.dom.syncBtn.disabled = false;
+      STATE.dom.syncBtn.textContent = '最新一期';
+    }
+  },
+  // 同步历史记录（按年份）
+  syncYearHistory: async () => {
+    if (STATE.isSyncing) return;
+    STATE.isSyncing = true;
+    TOAST.show('正在同步历史记录...', 0, true);
+
+    try {
+      // 获取当前年份
+      const year = new Date().getFullYear();
+      // 构建接口URL
+      const url = `https://history.macaumarksix.com/history/macaujc2/y/${year}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1'
+        }
+      });
+
+      if (!response.ok) throw new Error(`请求失败，状态码：${response.status}`);
+      const resData = await response.json();
+
+      // 接口返回校验
+      if (!resData.result || resData.code !== 200 || !Array.isArray(resData.data)) {
+        throw new Error(resData.message || '接口返回数据异常');
+      }
+
+      const rawList = resData.data;
+      const existIssues = new Set(STATE.drawHistory.map(it => it.issue));
+      let addCount = 0;
+      const newDrawList = [];
+
+      // 解析接口数据
+      const currentYear = new Date().getFullYear();
+      rawList.forEach(item => {
+        const { expect, openCode, openTime } = item;
+        if (!expect || !openCode) return;
+
+        // 去重，已存在的期数跳过
+        if (existIssues.has(expect)) return;
+
+        // 只保留当前年份的记录
+        const issueYear = parseInt(expect.substring(0, 4));
+        if (issueYear !== currentYear) return;
+
+        // 解析开奖号码
+        const numArr = openCode.split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n) && n >= 1 && n <= CONSTANTS.MAX_NUMBER);
+        if (numArr.length !== CONSTANTS.FULL_NUM_COUNT) return;
+
+        // 前6个常规号，最后1个特号
+        const normalNums = numArr.slice(0, CONSTANTS.NORMAL_NUM_COUNT);
+        const specialNum = numArr[CONSTANTS.NORMAL_NUM_COUNT];
+
+        // 号码去重校验
+        if (new Set(normalNums).size !== normalNums.length || normalNums.includes(specialNum)) return;
+
+        newDrawList.push({
+          issue: expect,
+          normalNums: normalNums,
+          specialNum: specialNum,
+          time: openTime || new Date().toLocaleString()
+        });
+        addCount++;
+      });
+
+      // 合并数据，按期数倒序，限制最大条数，确保同期只保留一条数据
+      if (newDrawList.length > 0) {
+        // 创建一个映射，确保每个期数只保留一条记录
+        const issueMap = new Map();
+        // 先添加现有数据
+        STATE.drawHistory.forEach(item => {
+          issueMap.set(item.issue, item);
+        });
+        // 再添加新数据，覆盖重复的期数
+        newDrawList.forEach(item => {
+          issueMap.set(item.issue, item);
+        });
+        // 转换为数组并按期数倒序排序
+        STATE.drawHistory = Array.from(issueMap.values())
+          .sort((a, b) => parseInt(b.issue) - parseInt(a.issue))
+          .slice(0, CONSTANTS.MAX_DRAW_HISTORY);
+        
+        UTILS.storage.set('draw', STATE.drawHistory);
+        // 刷新所有相关渲染
+        APP.renderDrawList();
+        APP.renderMissStats();
+        APP.renderZodiacStats();
+        APP.renderTailStats();
+        TOAST.hide();
+        TOAST.show(`同步完成，新增${addCount}条记录`);
+      } else {
+        TOAST.hide();
+        TOAST.show('暂无新的历史数据可同步');
+      }
+    } catch (error) {
+      console.error('同步失败', error);
+      TOAST.hide();
+      TOAST.show(`同步失败：${error.message || '请检查网络或稍后重试'}`, 3000);
+    } finally {
+      STATE.isSyncing = false;
+    }
+  },
+  init: () => {
+    TOAST.init();
+    MODAL.init();
+    APP.initZodiac();
+    APP.initNums();
+    APP.initDomCache();
+    APP.initStorageData();
+    APP.initEvents();
+    APP.restoreFilterData();
+    APP.goPage(STATE.currentPage);
+    APP.renderExcludeGrid();
+    APP.renderAll();
+    APP.renderMy();
+    APP.renderDrawList();
+    APP.renderMissStats();
+    APP.renderZodiacStats();
+    APP.renderTailStats();
+    APP.renderSaveFilters();
+    APP.cleanOldDailyFilters();
+    APP.renderDailyFilters();
+    APP.renderSmartHistory();
+    if (!UTILS.storage.get('agree', false)) {
+      MODAL.open('modal');
+    }
+    if (STATE.drawHistory.length >= 10 && !UTILS.storage.get('backupTip', false)) {
+      TOAST.show('数据仅存储在本地，建议定期截图保存记录', 3000);
+      UTILS.storage.set('backupTip', true);
+    }
+  }
+};
+const ACTIONS = {
+  confirmModal: () => {
+    MODAL.close('modal');
+    UTILS.storage.set('agree', true);
+  },
+  selectAllFilters: () => {
+    STATE.dom.tags.forEach(t => t.classList.add('active'));
+    APP.saveFilterData();
+    APP.updateFilterCountTip();
+    APP.renderAll();
+    TOAST.show('已全选所有筛选条件');
+  },
+  clearAll: () => {
+    if (!confirm('确定清空所有筛选条件？')) return;
+    STATE.dom.tags.forEach(t => t.classList.remove('active'));
+    STATE.excluded = [];
+    STATE.excludeHistory = [];
+    STATE.excludeLocked = false;
+    UTILS.storage.remove('filter');
+    UTILS.storage.set('ex', []);
+    UTILS.storage.set('el', false);
+    APP.renderExcludeGrid();
+    APP.updateFilterCountTip();
+    APP.renderAll();
+    TOAST.show('已清空所有筛选条件');
+  },
+  openSaveFilterModal: () => {
+    STATE.dom.filterNameInput.value = '';
+    STATE.dom.filterEditIndex.value = '-1';
+    MODAL.open('filterNameModal');
+  },
+  closeFilterNameModal: () => {
+    MODAL.close('filterNameModal');
+  },
+  confirmSaveFilter: () => {
+    const name = STATE.dom.filterNameInput.value.trim() || `方案${STATE.saveFilters.length + 1}`;
+    const editIndex = parseInt(STATE.dom.filterEditIndex.value);
+    const fd = UTILS.storage.get('filter', []);
+    const ed = [...STATE.excluded];
+    const res = APP.getFilterResult();
+    if (editIndex > -1) {
+      STATE.saveFilters[editIndex].name = name;
+      STATE.saveFilters[editIndex].filter = fd;
+      STATE.saveFilters[editIndex].ex = ed;
+      STATE.saveFilters[editIndex].result = res;
+      TOAST.show('已修改方案名称');
+    } else {
+      STATE.saveFilters.unshift({
+        name: name,
+        top: 0,
+        filter: fd,
+        ex: ed,
+        result: res
+      });
+      if (STATE.saveFilters.length > CONSTANTS.MAX_FILTER_SAVES) {
+        STATE.saveFilters.splice(CONSTANTS.MAX_FILTER_SAVES);
+      }
+      TOAST.show('已保存筛选方案');
+    }
+    UTILS.storage.set('filterSaves', STATE.saveFilters);
+    APP.renderSaveFilters();
+    MODAL.close('filterNameModal');
+  },
+  editFilterName: (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    const item = STATE.saveFilters[index];
+    STATE.dom.filterNameInput.value = item.name || '';
+    STATE.dom.filterEditIndex.value = index;
+    MODAL.open('filterNameModal');
+  },
+  clearAllFilters: () => {
+    if (!confirm('确定清空所有保存的筛选方案？')) return;
+    STATE.saveFilters = [];
+    UTILS.storage.set('filterSaves', []);
+    APP.renderSaveFilters();
+    TOAST.show('已清空所有筛选方案');
+  },
+  toggleFilterTop: (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    STATE.saveFilters[index].top = !STATE.saveFilters[index].top;
+    UTILS.storage.set('filterSaves', STATE.saveFilters);
+    APP.renderSaveFilters();
+    TOAST.show(STATE.saveFilters[index].top ? '已置顶' : '已取消置顶');
+  },
+  loadFilter: (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    const it = STATE.saveFilters[index];
+    STATE.dom.tags.forEach(t => t.classList.remove('active'));
+    it.filter.forEach(({ f, v }) => {
+      const tag = document.querySelector(`.tag[f="${f}"][v="${v}"]`);
+      if (tag) tag.classList.add('active');
+    });
+    STATE.excluded = [...it.ex];
+    STATE.excludeHistory = [];
+    STATE.excludeLocked = false;
+    APP.saveFilterData();
+    UTILS.storage.set('ex', STATE.excluded);
+    UTILS.storage.set('el', false);
+    APP.renderExcludeGrid();
+    APP.updateFilterCountTip();
+    APP.renderAll();
+    TOAST.show(`已加载「${it.name}」`);
+  },
+  copyFilterResult: async (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    const numStr = STATE.saveFilters[index].result.map(o => o.str).join(' ');
+    const success = await UTILS.copyText(numStr);
+    TOAST.show(success ? '复制成功' : '复制失败');
+  },
+
+  delFilter: (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    if (!confirm('确定删除该筛选方案？')) return;
+    STATE.saveFilters.splice(index, 1);
+    UTILS.storage.set('filterSaves', STATE.saveFilters);
+    APP.renderSaveFilters();
+    TOAST.show('已删除');
+  },
+  openBatchExcludeModal: () => {
+    STATE.dom.batchExcludeInput.value = '';
+    MODAL.open('batchExcludeModal');
+  },
+  closeBatchExcludeModal: () => {
+    MODAL.close('batchExcludeModal');
+  },
+  confirmBatchExclude: () => {
+    if (STATE.excludeLocked) {
+      TOAST.show('排除已锁定，无法修改');
+      return;
+    }
+    const input = STATE.dom.batchExcludeInput.value.trim();
+    if (!input) {
+      TOAST.show('请输入要排除的号码');
+      return;
+    }
+    const nums = UTILS.formatNumsInput(input);
+    if (nums.length === 0) {
+      TOAST.show('无有效号码');
+      return;
+    }
+    let addCount = 0;
+    nums.forEach(n => {
+      if (!STATE.excluded.includes(n)) {
+        STATE.excluded.push(n);
+        STATE.excludeHistory.push([n, 'add']);
+        addCount++;
+      }
+    });
+    if (STATE.excludeHistory.length > CONSTANTS.MAX_EXCLUDE_HISTORY) {
+      STATE.excludeHistory.splice(0, STATE.excludeHistory.length - CONSTANTS.MAX_EXCLUDE_HISTORY);
+    }
+    UTILS.storage.set('ex', STATE.excluded);
+    APP.renderExcludeGrid();
+    APP.renderAll();
+    STATE.dom.undoBtn.disabled = STATE.excludeHistory.length === 0;
+    MODAL.close('batchExcludeModal');
+    TOAST.show(`成功排除${addCount}个号码`);
+  },
+  batchLast: () => {
+    if (STATE.excludeLocked) {
+      TOAST.show('排除已锁定，无法修改');
+      return;
+    }
+    if (STATE.drawHistory.length === 0) {
+      TOAST.show('暂无开奖历史');
+      return;
+    }
+    const lastSpecial = STATE.drawHistory[0].specialNum;
+    if (STATE.excluded.includes(lastSpecial)) {
+      TOAST.show('上期特号已排除');
+      return;
+    }
+    STATE.excluded.push(lastSpecial);
+    STATE.excludeHistory.push([lastSpecial, 'add']);
+    if (STATE.excludeHistory.length > CONSTANTS.MAX_EXCLUDE_HISTORY) {
+      STATE.excludeHistory.shift();
+    }
+    UTILS.storage.set('ex', STATE.excluded);
+    APP.renderExcludeGrid();
+    APP.renderAll();
+    STATE.dom.undoBtn.disabled = STATE.excludeHistory.length === 0;
+    TOAST.show(`已排除上期特号${UTILS.padNum(lastSpecial)}`);
+  },
+  batchKeepOnly: () => {
+    if (STATE.excludeLocked) {
+      TOAST.show('排除已锁定，无法修改');
+      return;
+    }
+    if (!confirm('确定只保留当前选中的号码？')) return;
+    const valid = APP.getFilterResult().map(o => o.num);
+    const all = Array.from({ length: CONSTANTS.MAX_NUMBER }, (_, i) => i + 1);
+    STATE.excluded = all.filter(n => !valid.includes(n));
+    STATE.excludeHistory = [];
+    UTILS.storage.set('ex', STATE.excluded);
+    APP.renderExcludeGrid();
+    APP.renderAll();
+    STATE.dom.undoBtn.disabled = true;
+    TOAST.show('已只保留选中号码');
+  },
+  batchReverse: () => {
+    if (STATE.excludeLocked) {
+      TOAST.show('排除已锁定，无法修改');
+      return;
+    }
+    const all = Array.from({ length: CONSTANTS.MAX_NUMBER }, (_, i) => i + 1);
+    STATE.excluded = all.filter(n => !STATE.excluded.includes(n));
+    STATE.excludeHistory = [];
+    UTILS.storage.set('ex', STATE.excluded);
+    APP.renderExcludeGrid();
+    APP.renderAll();
+    STATE.dom.undoBtn.disabled = true;
+    TOAST.show('已反选排除号码');
+  },
+  resetExclude: () => {
+    if (STATE.excludeLocked) {
+      TOAST.show('排除已锁定，无法修改');
+      return;
+    }
+    if (!confirm('确定重置所有排除号码？')) return;
+    STATE.excluded = [];
+    STATE.excludeHistory = [];
+    UTILS.storage.set('ex', []);
+    APP.renderExcludeGrid();
+    APP.renderAll();
+    STATE.dom.undoBtn.disabled = true;
+    TOAST.show('已重置排除号码');
+  },
+  clearExcluded: () => {
+    ACTIONS.resetExclude();
+  },
+  undoExclude: () => {
+    APP.undoExclude();
+  },
+  updateHot: () => {
+    if (STATE.drawHistory.length === 0) {
+      TOAST.show('暂无开奖历史数据');
+      return;
+    }
+    TOAST.show('正在更新冷热号...', 1000, true);
+    setTimeout(() => {
+      const numHitCount = {};
+      STATE.nums.forEach(o => numHitCount[o.num] = 0);
+      STATE.drawHistory.forEach(it => {
+        numHitCount[it.specialNum]++;
+      });
+      STATE.nums.forEach(o => o.hit = numHitCount[o.num]);
+      const sortedNums = [...STATE.nums].sort((a, b) => b.hit - a.hit);
+      const total = sortedNums.length;
+      sortedNums.forEach((o, i) => {
+        if (i < total * 0.33) o.冷热 = '热号';
+        else if (i < total * 0.66) o.冷热 = '温号';
+        else o.冷热 = '冷号';
+      });
+      APP.renderAll();
+      TOAST.hide();
+      TOAST.show('冷热号已更新完成');
+    }, 1000);
+  },
+  runLottery: () => {
+    APP.runLottery();
+  },
+  copyLotteryResult: async () => {
+    const balls = document.querySelectorAll('#smartResult .num-ball');
+    if (!balls.length) {
+      TOAST.show('暂无机选结果可复制');
+      return;
+    }
+    const numStr = Array.from(balls).map(b => b.textContent).join(' ');
+    const success = await UTILS.copyText(numStr);
+    TOAST.show(success ? '复制成功' : '复制失败');
+  },
+  copyLotteryText: async () => {
+    const balls = document.querySelectorAll('#smartResult .num-ball');
+    if (!balls.length) {
+      TOAST.show('暂无机选结果可复制');
+      return;
+    }
+    const numStr = Array.from(balls).map(b => b.textContent).join(' ');
+    const text = `【小摇筛选 v${CONSTANTS.VERSION}】机选结果：${numStr}\n本结果仅为娱乐生成，非投注建议`;
+    const success = await UTILS.copyText(text);
+    TOAST.show(success ? '复制成功' : '复制失败');
+  },
+  excludeLotteryResult: () => {
+    if (STATE.excludeLocked) {
+      TOAST.show('排除已锁定，无法修改');
+      return;
+    }
+    if (STATE.currentLotteryResult.length === 0) {
+      TOAST.show('暂无机选结果');
+      return;
+    }
+    let addCount = 0;
+    STATE.currentLotteryResult.forEach(o => {
+      if (!STATE.excluded.includes(o.num)) {
+        STATE.excluded.push(o.num);
+        STATE.excludeHistory.push([o.num, 'add']);
+        addCount++;
+      }
+    });
+    if (STATE.excludeHistory.length > CONSTANTS.MAX_EXCLUDE_HISTORY) {
+      STATE.excludeHistory.splice(0, STATE.excludeHistory.length - CONSTANTS.MAX_EXCLUDE_HISTORY);
+    }
+    UTILS.storage.set('ex', STATE.excluded);
+    APP.renderExcludeGrid();
+    APP.renderAll();
+    STATE.dom.undoBtn.disabled = STATE.excludeHistory.length === 0;
+    TOAST.show(`已排除本次${addCount}个号码`);
+  },
+  clearSmartHistory: () => {
+    if (!confirm('确定清空所有机选历史？')) return;
+    STATE.smartHistory = [];
+    UTILS.storage.set('smartHistory', []);
+    APP.renderSmartHistory();
+    TOAST.show('已清空机选历史');
+  },
+  reuseFilter: (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    APP.reuseFilter(index);
+  },
+  copyHistory: async (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    const numStr = STATE.smartHistory[index].nums;
+    const success = await UTILS.copyText(numStr);
+    TOAST.show(success ? '复制成功' : '复制失败');
+  },
+  deleteSmartHistory: (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    if (!confirm('确定删除该条机选历史？')) return;
+    STATE.smartHistory.splice(index, 1);
+    UTILS.storage.set('smartHistory', STATE.smartHistory);
+    APP.renderSmartHistory();
+    TOAST.show('已删除');
+  },
+  quickIssue: () => {
+    const last = STATE.drawHistory[0]?.issue;
+    const input = STATE.dom.drawIssue;
+    if (!last) {
+      input.value = '2026001';
+      TOAST.show('已填充首期数');
+      return;
+    }
+    const num = parseInt(last) + 1;
+    input.value = num;
+    TOAST.show('已自动递增期数');
+  },
+  addDraw: () => {
+    const issue = UTILS.escapeHtml(STATE.dom.drawIssue.value.trim());
+    const fullInput = STATE.dom.drawFullNums.value.trim();
+    if (!issue || !fullInput) {
+      TOAST.show('请填写完整的期数和开奖号码');
+      return;
+    }
+    const nums = UTILS.formatNumsInput(fullInput, CONSTANTS.FULL_NUM_COUNT);
+    if (!nums) {
+      TOAST.show(`开奖号码必须为${CONSTANTS.FULL_NUM_COUNT}个不重复的有效号码`);
+      return;
+    }
+    const normalNums = nums.slice(0, CONSTANTS.NORMAL_NUM_COUNT);
+    const specialNum = nums[CONSTANTS.NORMAL_NUM_COUNT];
+    if (STATE.drawHistory.some(it => it.issue === issue)) {
+      TOAST.show('该期数已存在');
+      return;
+    }
+    STATE.drawHistory.unshift({
+      issue: issue,
+      normalNums: normalNums,
+      specialNum: specialNum,
+      time: new Date().toLocaleString()
+    });
+    if (STATE.drawHistory.length > CONSTANTS.MAX_DRAW_HISTORY) {
+      STATE.drawHistory.splice(CONSTANTS.MAX_DRAW_HISTORY);
+    }
+    UTILS.storage.set('draw', STATE.drawHistory);
+    STATE.dom.drawFullNums.value = '';
+    STATE.dom.drawIssue.value = parseInt(issue) + 1;
+    APP.renderDrawList();
+    APP.renderMissStats();
+    APP.renderZodiacStats();
+    APP.renderTailStats();
+    TOAST.show('添加成功');
+  },
+  openBatchDrawModal: () => {
+    STATE.dom.batchDrawText.value = '';
+    MODAL.open('batchDrawModal');
+  },
+  closeBatchDrawModal: () => {
+    MODAL.close('batchDrawModal');
+  },
+  importBatchDraw: () => {
+    const text = STATE.dom.batchDrawText.value.trim();
+    if (!text) {
+      TOAST.show('请粘贴要导入的内容');
+      return;
+    }
+    const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
+    const reg = /第\s*(\d+)\s*期\s+([\d\s,，.、+]+)/;
+    let addCount = 0;
+    let failCount = 0;
+    const existIssues = new Set(STATE.drawHistory.map(it => it.issue));
+    lines.forEach(line => {
+      const m = line.match(reg);
+      if (m) {
+        const issue = m[1];
+        const numStr = m[2];
+        const nums = UTILS.formatNumsInput(numStr, CONSTANTS.FULL_NUM_COUNT);
+        if (!nums) {
+          failCount++;
+          return;
+        }
+        const normalNums = nums.slice(0, CONSTANTS.NORMAL_NUM_COUNT);
+        const specialNum = nums[CONSTANTS.NORMAL_NUM_COUNT];
+        if (new Set(normalNums).size !== normalNums.length || normalNums.includes(specialNum)) {
+          failCount++;
+          return;
+        }
+        if (existIssues.has(issue)) {
+          failCount++;
+          return;
+        }
+        STATE.drawHistory.unshift({
+          issue: issue,
+          normalNums: normalNums,
+          specialNum: specialNum,
+          time: new Date().toLocaleString()
+        });
+        existIssues.add(issue);
+        addCount++;
+      } else {
+        failCount++;
+      }
+    });
+    if (addCount > 0) {
+      if (STATE.drawHistory.length > CONSTANTS.MAX_DRAW_HISTORY) {
+        STATE.drawHistory.splice(CONSTANTS.MAX_DRAW_HISTORY);
+      }
+      UTILS.storage.set('draw', STATE.drawHistory);
+      APP.renderDrawList();
+      APP.renderMissStats();
+      APP.renderZodiacStats();
+      APP.renderTailStats();
+    }
+    MODAL.close('batchDrawModal');
+    TOAST.show(`导入完成，成功${addCount}条，失败${failCount}条`);
+  },
+  editDraw: (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    const sorted = [...STATE.drawHistory].sort((a, b) => parseInt(b.issue) - parseInt(a.issue));
+    const item = sorted[index];
+    STATE.dom.editDrawIndex.value = index;
+    STATE.dom.editDrawIssue.value = item.issue;
+    STATE.dom.editDrawNormalNums.value = item.normalNums.map(n => UTILS.padNum(n)).join(' ');
+    STATE.dom.editDrawSpecialNum.value = UTILS.padNum(item.specialNum);
+    MODAL.open('editDrawModal');
+  },
+  closeEditDrawModal: () => {
+    MODAL.close('editDrawModal');
+  },
+  deleteDrawItem: () => {
+    const index = parseInt(STATE.dom.editDrawIndex.value);
+    if (!confirm('确定删除该条开奖记录？')) return;
+    const sorted = [...STATE.drawHistory].sort((a, b) => parseInt(b.issue) - parseInt(a.issue));
+    const item = sorted[index];
+    const originIndex = STATE.drawHistory.findIndex(it => it.issue === item.issue);
+    if (originIndex > -1) {
+      STATE.drawHistory.splice(originIndex, 1);
+    }
+    UTILS.storage.set('draw', STATE.drawHistory);
+    MODAL.close('editDrawModal');
+    APP.renderDrawList();
+    APP.renderMissStats();
+    APP.renderZodiacStats();
+    APP.renderTailStats();
+    TOAST.show('已删除');
+  },
+  saveEditDraw: () => {
+    const index = parseInt(STATE.dom.editDrawIndex.value);
+    const issue = UTILS.escapeHtml(STATE.dom.editDrawIssue.value.trim());
+    const normalInput = STATE.dom.editDrawNormalNums.value.trim();
+    const specialInput = STATE.dom.editDrawSpecialNum.value.trim();
+    if (!issue || !normalInput || !specialInput) {
+      TOAST.show('请填写完整的期数、常规号码和特别号码');
+      return;
+    }
+    const normalNums = UTILS.formatNumsInput(normalInput, CONSTANTS.NORMAL_NUM_COUNT);
+    if (!normalNums) {
+      TOAST.show(`常规号码必须为${CONSTANTS.NORMAL_NUM_COUNT}个不重复的有效号码`);
+      return;
+    }
+    const specialNums = UTILS.formatNumsInput(specialInput, CONSTANTS.SPECIAL_NUM_COUNT);
+    if (!specialNums) {
+      TOAST.show('特别号码必须为1个有效号码');
+      return;
+    }
+    const specialNum = specialNums[0];
+    if (normalNums.includes(specialNum)) {
+      TOAST.show('常规号码和特别号码不能重复');
+      return;
+    }
+    const sorted = [...STATE.drawHistory].sort((a, b) => parseInt(b.issue) - parseInt(a.issue));
+    const oldItem = sorted[index];
+    const originIndex = STATE.drawHistory.findIndex(it => it.issue === oldItem.issue);
+    if (originIndex === -1) {
+      TOAST.show('记录不存在');
+      return;
+    }
+    if (issue !== oldItem.issue && STATE.drawHistory.some(it => it.issue === issue)) {
+      TOAST.show('该期数已存在');
+      return;
+    }
+    STATE.drawHistory[originIndex] = {
+      issue: issue,
+      normalNums: normalNums,
+      specialNum: specialNum,
+      time: new Date().toLocaleString()
+    };
+    UTILS.storage.set('draw', STATE.drawHistory);
+    MODAL.close('editDrawModal');
+    APP.renderDrawList();
+    APP.renderMissStats();
+    APP.renderZodiacStats();
+    APP.renderTailStats();
+    TOAST.show('修改成功');
+  },
+  copyDrawItem: async (e) => {
+    const index = parseInt(e.target.getAttribute('data-index'));
+    const sorted = [...STATE.drawHistory].sort((a, b) => parseInt(b.issue) - parseInt(a.issue));
+    const item = sorted[index];
+    const normalStr = item.normalNums.map(n => UTILS.padNum(n)).join(' ');
+    const specialStr = UTILS.padNum(item.specialNum);
+    const text = `第${item.issue}期 ${normalStr} + ${specialStr}`;
+    const success = await UTILS.copyText(text);
+    TOAST.show(success ? '复制成功' : '复制失败');
+  },
+  excludeSpecialNum: (e) => {
+    if (STATE.excludeLocked) {
+      TOAST.show('排除已锁定，无法修改');
+      return;
+    }
+    const index = parseInt(e.target.getAttribute('data-index'));
+    const sorted = [...STATE.drawHistory].sort((a, b) => parseInt(b.issue) - parseInt(a.issue));
+    const item = sorted[index];
+    const specialNum = item.specialNum;
+    if (STATE.excluded.includes(specialNum)) {
+      TOAST.show('该特号已排除');
+      return;
+    }
+    STATE.excluded.push(specialNum);
+    STATE.excludeHistory.push([specialNum, 'add']);
+    if (STATE.excludeHistory.length > CONSTANTS.MAX_EXCLUDE_HISTORY) {
+      STATE.excludeHistory.shift();
+    }
+    UTILS.storage.set('ex', STATE.excluded);
+    APP.renderExcludeGrid();
+    APP.renderAll();
+    STATE.dom.undoBtn.disabled = STATE.excludeHistory.length === 0;
+    TOAST.show(`已排除特号${UTILS.padNum(specialNum)}`);
+  },
+  loadMoreDraw: () => {
+    STATE.drawShowCount += 10;
+    APP.renderDrawList();
+  },
+  clearDrawHistory: () => {
+    if (!confirm('确定清空所有开奖历史？此操作不可恢复')) return;
+    STATE.drawHistory = [];
+    UTILS.storage.set('draw', []);
+    APP.renderDrawList();
+    APP.renderMissStats();
+    APP.renderZodiacStats();
+    APP.renderTailStats();
+    TOAST.show('已清空开奖历史');
+  },
+  clearMy: () => {
+    if (!confirm('确定清空所有收藏号码？')) return;
+    STATE.my = [];
+    UTILS.storage.set('my', []);
+    APP.renderMy();
+    TOAST.show('已清空收藏');
+  },
+  clearStorage: () => {
+    if (!confirm('确定清空所有数据？此操作不可恢复，包括开奖历史、筛选方案、收藏等所有内容')) return;
+    UTILS.storage.clear();
+    location.reload();
+  },
+  syncDrawHistory: () => {
+    APP.syncDrawHistory();
+  },
+
+
+
+
+
+  syncYearHistory: () => {
+    APP.syncYearHistory();
+  }
+};
+window.addEventListener('DOMContentLoaded', APP.init);
+</script>
+</body>
+</html>
